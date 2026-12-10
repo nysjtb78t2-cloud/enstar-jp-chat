@@ -609,20 +609,18 @@
     }
   ];
 
-  // 500人同接対応：待機枠の大幅拡大（合計1,350枠）＆初期入り口分散設定
+  // 2人即マッチ（必ず0番から順詰め）＋ 高負荷分散（合計1,350枠）
   const ANY_SCOPE_MAX_SLOTS = 500;
   const SAME_SCOPE_MAX_SLOTS = 50;
-  const ANY_INITIAL_SPREAD = 8;   // 一斉タップ時は0〜7番に分散して渋滞回避
-  const SAME_INITIAL_SPREAD = 4;  // 同グループ限定時は0〜3番に分散
 
-  // STUNサーバー複数設定（P2P接続成功率を向上）
   const PEER_CONFIG = {
     debug: 0,
     config: {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun2.l.google.com:19302" }
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun3.l.google.com:19302" }
       ]
     }
   };
@@ -632,8 +630,8 @@
   let receptionPeer = null;
   let chatPeer = null;
   let activeConn = null;
-  let mergeTimer = null;
   let searchCancelled = false;
+  let isBusyAccepting = false;
   let lastSendTime = 0;
 
   const userNameInput = document.getElementById("user-name-input");
@@ -781,7 +779,7 @@
   }
 
   function cleanupPeers() {
-    clearTimeout(mergeTimer);
+    isBusyAccepting = false;
     if (receptionPeer) {
       receptionPeer.destroy();
       receptionPeer = null;
@@ -796,10 +794,10 @@
   function getSlotId(scope, slotIndex) {
     if (scope === "same") {
       const slot = slotIndex % SAME_SCOPE_MAX_SLOTS;
-      return `enstar-jp-v3-unit-${selectedUnit.id}-s${slot}`;
+      return `enstar-jp-v4-unit-${selectedUnit.id}-s${slot}`;
     } else {
       const slot = slotIndex % ANY_SCOPE_MAX_SLOTS;
-      return `enstar-jp-v3-any-s${slot}`;
+      return `enstar-jp-v4-any-s${slot}`;
     }
   }
 
@@ -824,11 +822,8 @@
 
     chatPeer.on("open", myChatPeerId => {
       if (searchCancelled) return;
-      // 一斉アクセス集中を防ぐため、最初は小さなランダム分散番号から開始
-      const initialStart = scope === "same"
-        ? Math.floor(Math.random() * SAME_INITIAL_SPREAD)
-        : Math.floor(Math.random() * ANY_INITIAL_SPREAD);
-      tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, initialStart, 0, false);
+      // 必ず0番から順番に確認（2人しかいなくても100%確実に0番で即出会う）
+      searchSlotSequentially(myChatPeerId, scope, avoidDotan, 0);
     });
 
     chatPeer.on("connection", conn => {
@@ -841,48 +836,43 @@
 
     chatPeer.on("error", () => {
       if (!searchCancelled && !activeConn) {
-        addSystemMsg("通信が混み合っています。1.5秒後に自動再接続します...");
+        const jitter = 1200 + Math.floor(Math.random() * 1500);
+        addSystemMsg("通信が混み合っています。自動再接続します...");
         setTimeout(() => {
           if (!searchCancelled && !activeConn) startMatching();
-        }, 1500);
+        }, jitter);
       }
     });
   }
 
-  // 一斉アクセス時は分散スロットでさばき、2.5秒間相手がいなければ0番へ自動合流するハイブリッド探索
-  function tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, currentSlot, stepCount, isMergedPhase) {
+  function searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex) {
     if (searchCancelled || (activeConn && activeConn.open)) return;
 
-    const slotId = getSlotId(scope, currentSlot);
+    const slotId = getSlotId(scope, slotIndex);
     const tempReception = new Peer(slotId, PEER_CONFIG);
     receptionPeer = tempReception;
 
-    // パターン1：空きスロットに入って待機ホストになる
+    // 1. このスロットが空いていれば、自分が待機ホストになる（1人目は必ず0番に入る）
     tempReception.on("open", () => {
       if (searchCancelled || (activeConn && activeConn.open)) {
         tempReception.destroy();
         return;
       }
       partnerTitle.textContent = "条件に合う相手を待機中...";
-      if (stepCount === 0 && !isMergedPhase) {
+      if (slotIndex === 0) {
         addSystemMsg("受付完了！同じ条件のプロデューサーが来るのを待っています...");
-      }
-
-      // 2.5秒経っても相手が来ず、かつ自分が0番以外の分散枠にいる場合は、少人数すれ違い防止のため0番へ合流
-      if (!isMergedPhase && currentSlot !== 0) {
-        clearTimeout(mergeTimer);
-        mergeTimer = setTimeout(() => {
-          if (!searchCancelled && (!activeConn || !activeConn.open) && receptionPeer === tempReception) {
-            tempReception.destroy();
-            receptionPeer = null;
-            tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, 0, stepCount + 1, true);
-          }
-        }, 2500);
       }
 
       tempReception.on("connection", knockConn => {
         knockConn.on("data", data => {
           if (!data || data.type !== "knock") return;
+
+          // すでに別の人と成立処理中なら、次の人が待たされないよう即座に次枠へ案内
+          if (isBusyAccepting || (activeConn && activeConn.open)) {
+            knockConn.send({ type: "busy" });
+            setTimeout(() => knockConn.close(), 100);
+            return;
+          }
 
           const unitMatch =
             (scope === "any" || data.unitId === selectedUnit.id) &&
@@ -893,27 +883,37 @@
 
           if (!unitMatch || !dotanMatch) {
             knockConn.send({ type: "reject" });
-            setTimeout(() => knockConn.close(), 150);
+            setTimeout(() => knockConn.close(), 100);
             return;
           }
 
-          clearTimeout(mergeTimer);
+          // 条件一致！二重マッチをロックし、会話用IDを相手に渡す
+          isBusyAccepting = true;
           knockConn.send({
             type: "accept",
             targetChatId: myChatPeerId
           });
+
           setTimeout(() => {
             knockConn.close();
             if (receptionPeer === tempReception) {
               tempReception.destroy();
               receptionPeer = null;
             }
-          }, 250);
+          }, 300);
+
+          // 相手からの本接続が1.8秒以内に来なかった場合の保険（ロック解除して再待機）
+          setTimeout(() => {
+            if (!searchCancelled && (!activeConn || !activeConn.open)) {
+              isBusyAccepting = false;
+              searchSlotSequentially(myChatPeerId, scope, avoidDotan, 0);
+            }
+          }, 1800);
         });
       });
     });
 
-    // パターン2：先客が待機していた場合（unavailable-id）→条件確認し、合わなければ次スロットへスライド
+    // 2. すでに先客が待機中（unavailable-id）なら、その部屋にノックして条件確認する
     tempReception.on("error", err => {
       tempReception.destroy();
       if (receptionPeer === tempReception) receptionPeer = null;
@@ -923,12 +923,16 @@
         const knockConn = chatPeer.connect(slotId, { reliable: true });
         let handled = false;
 
+        // 混雑時・応答なし時はランダムな微小遅延（ジッター）を入れて次スロットへ分散
         const knockTimeout = setTimeout(() => {
           if (!handled && !searchCancelled && !activeConn) {
             knockConn.close();
-            tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, currentSlot + 1, stepCount + 1, isMergedPhase);
+            const jitter = 80 + Math.floor(Math.random() * 250);
+            setTimeout(() => {
+              searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
+            }, jitter);
           }
-        }, 1100);
+        }, 1200);
 
         knockConn.on("open", () => {
           knockConn.send({
@@ -946,29 +950,31 @@
           knockConn.close();
 
           if (res && res.type === "accept" && res.targetChatId) {
-            clearTimeout(mergeTimer);
             const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
             setupChatChannel(directConn, scope, avoidDotan);
           } else {
-            // 同担拒否等で不一致なら次の番号へ即スライド
+            // 条件不一致（同担など）または混雑中なら次のスロットへ進む
+            const jitter = 50 + Math.floor(Math.random() * 150);
             setTimeout(() => {
-              tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, currentSlot + 1, stepCount + 1, isMergedPhase);
-            }, 120);
+              searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
+            }, jitter);
           }
         });
 
         knockConn.on("error", () => {
           clearTimeout(knockTimeout);
           if (!handled && !searchCancelled && !activeConn) {
+            const jitter = 80 + Math.floor(Math.random() * 250);
             setTimeout(() => {
-              tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, currentSlot + 1, stepCount + 1, isMergedPhase);
-            }, 120);
+              searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
+            }, jitter);
           }
         });
       } else {
+        const jitter = 300 + Math.floor(Math.random() * 400);
         setTimeout(() => {
-          tryDistributedSlotSearch(myChatPeerId, scope, avoidDotan, currentSlot + 1, stepCount + 1, isMergedPhase);
-        }, 350);
+          searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
+        }, jitter);
       }
     });
   }
@@ -1000,10 +1006,10 @@
 
         if (!unitMatch || !dotanMatch) {
           conn.close();
+          isBusyAccepting = false;
           return;
         }
 
-        clearTimeout(mergeTimer);
         if (receptionPeer) {
           receptionPeer.destroy();
           receptionPeer = null;
@@ -1024,6 +1030,7 @@
         addSystemMsg("相手がチャットから退出しました。「退出・次へ」から新しい相手を探せます。");
         partnerTitle.textContent = "通信終了";
         activeConn = null;
+        isBusyAccepting = false;
       }
     });
   }
