@@ -959,8 +959,14 @@
 
     clientPeer.on("error", err => {
       if (err && err.type === "peer-unavailable") return;
-      if (!searchCancelled && !activeConn) {
-        scheduleFullRetry(scope, avoidDotan);
+      if (searchCancelled || (activeConn && activeConn.open)) return;
+
+      // 仲介サーバーとの切断（致命的エラー）時のみ、ハンドシェイク中でも例外的に強制復帰
+      const isFatal = err && (err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed");
+      if (isFatal) {
+        scheduleFullRetry(scope, avoidDotan, true);
+      } else if (!isBusyHandshaking) {
+        scheduleFullRetry(scope, avoidDotan, false);
       }
     });
   }
@@ -970,7 +976,7 @@
 
     const slot = slotIndex % UNIT_MAX_SLOTS;
     currentSlotIndex = slot;
-    const slotId = `enstar-jp-v13-u-${selectedUnit.id}-s${slot}`;
+    const slotId = `enstar-jp-v14-u-${selectedUnit.id}-s${slot}`;
 
     if (hostPeer) {
       try { hostPeer.destroy(); } catch (e) {}
@@ -1060,7 +1066,7 @@
           tryOwnUnitSlot(scope, avoidDotan, slotIndex + 1);
         }, null);
       } else {
-        scheduleFullRetry(scope, avoidDotan);
+        scheduleFullRetry(scope, avoidDotan, false);
       }
     });
   }
@@ -1126,16 +1132,19 @@
     });
   }
 
-  function scheduleFullRetry(scope, avoidDotan) {
+  function scheduleFullRetry(scope, avoidDotan, force) {
     if (searchCancelled || (activeConn && activeConn.open)) return;
+    if (!force && isBusyHandshaking) return;
+
     clearTimeout(scanTimer);
     clearTimeout(retryTimer);
     clearTimeout(handshakeTimer);
     isBusyHandshaking = false;
+
     const waitMs = 3000 + Math.floor(Math.random() * 1500);
     addSystemMsg("通信を一時再接続しています...");
     retryTimer = setTimeout(() => {
-      if (!searchCancelled && !activeConn) {
+      if (!searchCancelled && (force || !isBusyHandshaking) && !activeConn) {
         initClientAndHost(scope, avoidDotan);
       }
     }, waitMs);
@@ -1145,7 +1154,7 @@
     if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open) || !clientPeer || clientPeer.destroyed) return;
 
     const targetUnitId = otherUnits[unitIdx % otherUnits.length];
-    const targetSlotId = `enstar-jp-v13-u-${targetUnitId}-s${subSlot}`;
+    const targetSlotId = `enstar-jp-v14-u-${targetUnitId}-s${subSlot}`;
 
     const moveToNextSubSlot = () => {
       if (searchCancelled || isBusyHandshaking || activeConn) return;
