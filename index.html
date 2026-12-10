@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>あんスタ！！推し語りランダムチャット（日本語限定）</title>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text-main: #1e293b;
+      --text-sub: #64748b;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+      --success: #10b981;
+      --accent-soft: #eff6ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    header .badge {
+      display: inline-block;
+      font-size: 11px;
+      background: var(--accent-soft);
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .unit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .unit-btn {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      word-break: keep-all;
+    }
+
+    .unit-btn.full-width {
+      grid-column: span 2;
+    }
+
+    .unit-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+
+    .char-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .char-chip {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .char-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .random-btn {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .radio-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+      background: #ffffff;
+    }
+
+    .radio-card.selected {
+      border-color: var(--primary);
+      background: var(--accent-soft);
+    }
+
+    .radio-card input[type="radio"],
+    .radio-card input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--primary);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .radio-text strong {
+      display: block;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .radio-text span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 15px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .primary-btn:disabled {
+      background: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* チャット画面 */
+    #chat-screen {
+      display: none;
+      flex-direction: column;
+      height: calc(100dvh - 60px);
+    }
+
+    .chat-status-bar {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .partner-info {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .partner-sub {
+      color: var(--text-sub);
+      font-size: 11px;
+    }
+
+    .leave-btn {
+      background: #fee2e2;
+      color: var(--danger);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .sys-msg {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      background: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 999px;
+      align-self: center;
+      max-width: 92%;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 80%;
+    }
+
+    .msg-row.me {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.partner {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-sender {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-bottom: 2px;
+      padding: 0 4px;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .msg-row.me .msg-bubble {
+      background: var(--primary);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.partner .msg-bubble {
+      background: #f1f5f9;
+      color: var(--text-main);
+      border-bottom-left-radius: 4px;
+    }
+
+    .quick-phrases {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 4px;
+    }
+
+    .quick-chip {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    .input-bar {
+      display: flex;
+      gap: 8px;
+      background: #ffffff;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .input-bar input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      padding: 4px 6px;
+    }
+
+    .send-btn {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .notice-footer {
+      font-size: 11px;
+      color: var(--text-sub);
+      text-align: center;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>あんスタ！！推し語りランダムチャット</h1>
+  <span class="badge">日本語限定・高負荷分散P2P通信</span>
+</header>
+
+<main>
+  <!-- 設定画面 -->
+  <div id="setup-screen">
+    <div class="card">
+      <div class="section-title">
+        <span>1. 自分の推しグループ（全17枠）</span>
+        <button type="button" class="random-btn" id="btn-random-pick">🎲 ランダム選択</button>
+      </div>
+      <div class="unit-grid" id="unit-grid"></div>
+    </div>
+
+    <div class="card" id="char-card" style="display:none;">
+      <div class="section-title">
+        <span id="char-section-label">2. 推しキャラクターを選択</span>
+      </div>
+      <div class="char-list" id="char-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>3. マッチング相手の条件</span>
+      </div>
+      <div class="option-group">
+        <label class="radio-card selected" id="scope-same-label">
+          <input type="radio" name="matchScope" value="same" checked>
+          <div class="radio-text">
+            <strong>同じグループを選んだ人のみ</strong>
+            <span>自分が選んだユニット／枠と同じグループ推しの人とだけ繋がります</span>
+          </div>
+        </label>
+
+        <label class="radio-card" id="scope-any-label">
+          <input type="radio" name="matchScope" value="any">
+          <div class="radio-text">
+            <strong>どのユニットの人でも話せる</strong>
+            <span>箱・ユニットを問わず、日本語話者のプロデューサーとランダムに繋がります</span>
+          </div>
+        </label>
+
+        <label class="radio-card" id="avoid-dotan-label">
+          <input type="checkbox" id="avoid-dotan">
+          <div class="radio-text">
+            <strong>同担を避ける（同じキャラ推し除外）</strong>
+            <span>自分と全く同じキャラクターを推している相手とはマッチングしません</span>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <button type="button" class="primary-btn" id="btn-start-match" disabled>
+      グループとキャラを選択してください
+    </button>
+    <p class="notice-footer">
+      ※受付専用スロットと会話用直接通信を分離し、大人数アクセス時もサーバー負荷ゼロで動作します。
+    </p>
+  </div>
+
+  <!-- チャット画面 -->
+  <div id="chat-screen">
+    <div class="chat-status-bar">
+      <div>
+        <div class="partner-info" id="partner-title">相手を探しています...</div>
+        <div class="partner-sub" id="my-condition-summary"></div>
+      </div>
+      <button type="button" class="leave-btn" id="btn-leave">退出・次へ</button>
+    </div>
+
+    <div class="messages-area" id="messages-area"></div>
+
+    <div class="quick-phrases">
+      <button type="button" class="quick-chip" data-text="こんにちは！よろしくお願いします✨">こんにちは！よろしく✨</button>
+      <button type="button" class="quick-chip" data-text="今のイベント走ってますか？">イベ走ってますか？</button>
+      <button type="button" class="quick-chip" data-text="推しの好きな楽曲どこですか？">好きな楽曲は？</button>
+      <button type="button" class="quick-chip" data-text="ありがとうございました！またどこかで👋">ありがとうございました👋</button>
+    </div>
+
+    <form class="input-bar" id="chat-form">
+      <input type="text" id="chat-input" placeholder="日本語でメッセージを入力..." maxlength="200" autocomplete="off">
+      <button type="submit" class="send-btn">送信</button>
+    </form>
+  </div>
+</main>
+
+<script>
+  // 全17枠・全キャラクターデータ
+  const UNITS_DATA = [
+    {
+      id: "fine",
+      name: "fine",
+      members: ["天祥院 英智", "日々樹 渉", "姫宮 桃李", "伏見 弓弦"]
+    },
+    {
+      id: "trickstar",
+      name: "Trickstar",
+      members: ["氷鷹 北斗", "明星 スバル", "遊木 真", "衣更 真緒"]
+    },
+    {
+      id: "ryuseitai",
+      name: "流星隊",
+      members: ["守沢 千秋", "深海 奏汰", "南雲 鉄虎", "高峯 翠", "仙石 忍"]
+    },
+    {
+      id: "alkaloid",
+      name: "ALKALOID",
+      members: ["天城 一彩", "白鳥 藍良", "礼瀬 マヨイ", "風早 巽"]
+    },
+    {
+      id: "eden",
+      name: "Eden",
+      members: ["乱 凪砂", "巴 日和", "七種 茨", "漣 ジュン"]
+    },
+    {
+      id: "valkyrie",
+      name: "Valkyrie",
+      members: ["斎宮 宗", "影片 みか"]
+    },
+    {
+      id: "2wink",
+      name: "2wink",
+      members: ["葵 ひなた", "葵 ゆうた"]
+    },
+    {
+      id: "crazyb",
+      name: "Crazy:B",
+      members: ["天城 燐音", "HiMERU", "桜河 こはく", "椎名 ニキ"]
+    },
+    {
+      id: "undead",
+      name: "UNDEAD",
+      members: ["朔間 零", "羽風 薫", "大神 晃牙", "乙狩 アドニス"]
+    },
+    {
+      id: "rabits",
+      name: "Ra*bits",
+      members: ["仁兎 なずな", "真白 友也", "天満 光", "紫之 創"]
+    },
+    {
+      id: "akatsuki",
+      name: "紅月",
+      members: ["蓮巳 敬人", "鬼龍 紅郎", "神崎 颯馬", "滝 維吹"]
+    },
+    {
+      id: "mellowdearus",
+      name: "MELLOW DEAR US",
+      members: ["小鹿 ジュイス", "円果 望見", "久遠 舞珠", "甘楽 チトセ"]
+    },
+    {
+      id: "knights",
+      name: "Knights",
+      members: ["月永 レオ", "瀬名 泉", "朔間 凛月", "鳴上 嵐", "朱桜 司"]
+    },
+    {
+      id: "switch",
+      name: "Switch",
+      members: ["逆先 夏目", "青葉 つむぎ", "春川 宙"]
+    },
+    {
+      id: "mam",
+      name: "MaM",
+      members: ["三毛縞 斑"]
+    },
+    {
+      id: "specialforprincess",
+      name: "Special for Princess!",
+      members: ["エス（冴霧 笑主）", "カンナ（名都 神無）", "ユメ（花群 冬芽）", "ライカ（宝丈 萊香）"]
+    },
+    {
+      id: "others",
+      name: "その他（ゲートキーパー・先生・誠矢）",
+      fullWidth: true,
+      members: ["ゲートキーパー", "佐賀美 陣", "椚 章臣", "氷鷹 誠矢"]
+    }
+  ];
+
+  // 高負荷分散設定：全ユニットOKは100枠、同グループ限定は各25枠に分散
+  const ANY_SCOPE_SLOTS = 100;
+  const SAME_SCOPE_SLOTS = 25;
+
+  let selectedUnit = null;
+  let selectedChar = null;
+  let receptionPeer = null; // 受付専用Peer（マッチ成立後に即解放して枠を空ける）
+  let chatPeer = null;      // 会話専用Peer（ランダムID）
+  let activeConn = null;
+  let searchCancelled = false;
+  let lastSendTime = 0;
+
+  const unitGrid = document.getElementById("unit-grid");
+  const charCard = document.getElementById("char-card");
+  const charList = document.getElementById("char-list");
+  const btnRandomPick = document.getElementById("btn-random-pick");
+  const btnStartMatch = document.getElementById("btn-start-match");
+  const avoidDotanCheckbox = document.getElementById("avoid-dotan");
+  const setupScreen = document.getElementById("setup-screen");
+  const chatScreen = document.getElementById("chat-screen");
+  const messagesArea = document.getElementById("messages-area");
+  const partnerTitle = document.getElementById("partner-title");
+  const myConditionSummary = document.getElementById("my-condition-summary");
+  const chatForm = document.getElementById("chat-form");
+  const chatInput = document.getElementById("chat-input");
+  const btnLeave = document.getElementById("btn-leave");
+
+  function renderUnits() {
+    unitGrid.innerHTML = "";
+    UNITS_DATA.forEach(unit => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "unit-btn" + (unit.fullWidth ? " full-width" : "");
+      if (selectedUnit && selectedUnit.id === unit.id) {
+        btn.classList.add("active");
+      }
+      btn.textContent = unit.name;
+      btn.addEventListener("click", () => {
+        selectedUnit = unit;
+        selectedChar = null;
+        renderUnits();
+        renderChars();
+        updateStartButton();
+      });
+      unitGrid.appendChild(btn);
+    });
+  }
+
+  function renderChars() {
+    if (!selectedUnit) {
+      charCard.style.display = "none";
+      return;
+    }
+    charCard.style.display = "block";
+    charList.innerHTML = "";
+    selectedUnit.members.forEach(member => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "char-chip";
+      if (selectedChar === member) {
+        chip.classList.add("active");
+      }
+      chip.textContent = member;
+      chip.addEventListener("click", () => {
+        selectedChar = member;
+        renderChars();
+        updateStartButton();
+      });
+      charList.appendChild(chip);
+    });
+  }
+
+  function updateStartButton() {
+    const scope = document.querySelector('input[name="matchScope"]:checked').value;
+    const avoidDotan = avoidDotanCheckbox.checked;
+
+    if (selectedUnit && selectedUnit.members.length === 1 && scope === "same" && avoidDotan) {
+      btnStartMatch.disabled = true;
+      btnStartMatch.textContent = "※1人ユニットで同グループ＋同担拒否は相手が存在しません";
+      return;
+    }
+
+    if (selectedUnit && selectedChar) {
+      btnStartMatch.disabled = false;
+      btnStartMatch.textContent = `「${selectedChar}」推しとしてマッチング開始`;
+    } else if (selectedUnit) {
+      btnStartMatch.disabled = true;
+      btnStartMatch.textContent = "推しキャラクターを選択してください";
+    } else {
+      btnStartMatch.disabled = true;
+      btnStartMatch.textContent = "グループとキャラを選択してください";
+    }
+  }
+
+  btnRandomPick.addEventListener("click", () => {
+    const randUnit = UNITS_DATA[Math.floor(Math.random() * UNITS_DATA.length)];
+    const randChar = randUnit.members[Math.floor(Math.random() * randUnit.members.length)];
+    selectedUnit = randUnit;
+    selectedChar = randChar;
+    renderUnits();
+    renderChars();
+    updateStartButton();
+  });
+
+  document.querySelectorAll('input[name="matchScope"]').forEach(radio => {
+    radio.addEventListener("change", () => {
+      document.getElementById("scope-same-label").classList.toggle("selected", radio.value === "same" && radio.checked);
+      document.getElementById("scope-any-label").classList.toggle("selected", radio.value === "any" && radio.checked);
+      updateStartButton();
+    });
+  });
+
+  avoidDotanCheckbox.addEventListener("change", () => {
+    document.getElementById("avoid-dotan-label").classList.toggle("selected", avoidDotanCheckbox.checked);
+    updateStartButton();
+  });
+
+  function addSystemMsg(text) {
+    const div = document.createElement("div");
+    div.className = "sys-msg";
+    div.textContent = text;
+    messagesArea.appendChild(div);
+    messagesArea.scrollTop = messagesArea.scrollHeight;
+  }
+
+  function addChatMsg(senderName, text, isMe) {
+    const row = document.createElement("div");
+    row.className = "msg-row " + (isMe ? "me" : "partner");
+
+    const sender = document.createElement("div");
+    sender.className = "msg-sender";
+    sender.textContent = senderName;
+
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble";
+    bubble.textContent = text;
+
+    row.appendChild(sender);
+    row.appendChild(bubble);
+    messagesArea.appendChild(row);
+    messagesArea.scrollTop = messagesArea.scrollHeight;
+  }
+
+  function cleanupPeers() {
+    if (receptionPeer) {
+      receptionPeer.destroy();
+      receptionPeer = null;
+    }
+    if (chatPeer) {
+      chatPeer.destroy();
+      chatPeer = null;
+    }
+    activeConn = null;
+  }
+
+  // 受付スロットIDを生成
+  function getRandomSlotId(scope) {
+    if (scope === "same") {
+      const slot = Math.floor(Math.random() * SAME_SCOPE_SLOTS);
+      return `enstar-jp-prod-unit-${selectedUnit.id}-s${slot}`;
+    } else {
+      const slot = Math.floor(Math.random() * ANY_SCOPE_SLOTS);
+      return `enstar-jp-prod-any-s${slot}`;
+    }
+  }
+
+  // マッチング開始（受付専用IDと会話専用IDを完全分離し、満員・詰まりを防止）
+  function startMatching() {
+    const scope = document.querySelector('input[name="matchScope"]:checked').value;
+    const avoidDotan = avoidDotanCheckbox.checked;
+
+    cleanupPeers();
+    searchCancelled = false;
+    setupScreen.style.display = "none";
+    chatScreen.style.display = "flex";
+    messagesArea.innerHTML = "";
+
+    const scopeText = scope === "same" ? "同グループ限定" : "全ユニットOK";
+    const dotanText = avoidDotan ? "・同担避けON" : "";
+    myConditionSummary.textContent = `自分: ${selectedUnit.name} / ${selectedChar}推し（${scopeText}${dotanText}）`;
+    partnerTitle.textContent = "空き受付スロットを検索中...";
+    addSystemMsg("分散ネットワークに接続しています...");
+
+    // まず自分専用のランダムな会話用Peerを作成（会話中は受付スロットを一切消費しない）
+    chatPeer = new Peer({ debug: 0 });
+
+    chatPeer.on("open", myChatPeerId => {
+      if (searchCancelled) return;
+      trySlotSearch(myChatPeerId, scope, avoidDotan, 0);
+    });
+
+    // 会話用Peerへの直接着信を待機
+    chatPeer.on("connection", conn => {
+      if (activeConn && activeConn.open) {
+        conn.close();
+        return;
+      }
+      setupChatChannel(conn, scope, avoidDotan, true);
+    });
+
+    chatPeer.on("error", () => {
+      if (!searchCancelled && !activeConn) {
+        addSystemMsg("通信が混み合っています。2秒後に自動再接続します...");
+        setTimeout(() => {
+          if (!searchCancelled && !activeConn) startMatching();
+        }, 2000);
+      }
+    });
+  }
+
+  // 受付スロットに空きがあれば待機ホストになり、先客がいれば相手へ直接接続して即座に受付枠を空ける
+  function trySlotSearch(myChatPeerId, scope, avoidDotan, attempt) {
+    if (searchCancelled || (activeConn && activeConn.open)) return;
+
+    const slotId = getRandomSlotId(scope);
+    const tempReception = new Peer(slotId, { debug: 0 });
+    receptionPeer = tempReception;
+
+    // パターンA：自分がこの受付スロットの待機者になった場合
+    tempReception.on("open", () => {
+      if (searchCancelled || (activeConn && activeConn.open)) {
+        tempReception.destroy();
+        return;
+      }
+      partnerTitle.textContent = "条件に合う相手を待機中...";
+      if (attempt === 0) {
+        addSystemMsg("受付完了！同じ条件のプロデューサーが来るのを待っています...");
+      }
+
+      // 誰かがこの受付スロットにノックしてきたら、自分の「会話専用ID」を教えて受付スロットを即解放する
+      tempReception.on("connection", knockConn => {
+        knockConn.on("data", data => {
+          if (!data || data.type !== "knock") return;
+
+          const unitMatch =
+            (scope === "any" || data.unitId === selectedUnit.id) &&
+            (data.scope === "any" || data.unitId === selectedUnit.id);
+          const dotanMatch =
+            (!avoidDotan || data.charName !== selectedChar) &&
+            (!data.avoidDotan || data.charName !== selectedChar);
+
+          if (!unitMatch || !dotanMatch) {
+            knockConn.send({ type: "reject" });
+            setTimeout(() => knockConn.close(), 200);
+            return;
+          }
+
+          // 条件一致！自分の会話専用PeerIDを相手に渡し、受付スロットを即座に閉じて次の人に譲る
+          knockConn.send({
+            type: "accept",
+            targetChatId: myChatPeerId
+          });
+          setTimeout(() => {
+            knockConn.close();
+            if (receptionPeer === tempReception) {
+              tempReception.destroy();
+              receptionPeer = null;
+            }
+          }, 300);
+        });
+      });
+    });
+
+    // パターンB：既に誰かがこの受付スロットで待機していた場合（unavailable-id）
+    tempReception.on("error", err => {
+      tempReception.destroy();
+      if (receptionPeer === tempReception) receptionPeer = null;
+      if (searchCancelled || (activeConn && activeConn.open)) return;
+
+      if (err.type === "unavailable-id") {
+        // 先客の受付スロットへノックして条件確認
+        const knockConn = chatPeer.connect(slotId, { reliable: true });
+        let handled = false;
+
+        const knockTimeout = setTimeout(() => {
+          if (!handled && !searchCancelled && !activeConn) {
+            knockConn.close();
+            trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+          }
+        }, 1800);
+
+        knockConn.on("open", () => {
+          knockConn.send({
+            type: "knock",
+            unitId: selectedUnit.id,
+            charName: selectedChar,
+            scope: scope,
+            avoidDotan: avoidDotan
+          });
+        });
+
+        knockConn.on("data", res => {
+          handled = true;
+          clearTimeout(knockTimeout);
+          knockConn.close();
+
+          if (res && res.type === "accept" && res.targetChatId) {
+            // 相手の会話専用Peerへ直接接続！
+            const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
+            setupChatChannel(directConn, scope, avoidDotan, false);
+          } else {
+            // 条件不一致（同担など）だった場合は別スロットへ0.2秒で自動スライド
+            setTimeout(() => {
+              trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+            }, 200);
+          }
+        });
+
+        knockConn.on("error", () => {
+          clearTimeout(knockTimeout);
+          if (!handled && !searchCancelled && !activeConn) {
+            setTimeout(() => {
+              trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+            }, 200);
+          }
+        });
+      } else {
+        setTimeout(() => {
+          trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+        }, 500);
+      }
+    });
+  }
+
+  // 会話専用チャンネルの確立
+  function setupChatChannel(conn, scope, avoidDotan, isReceiver) {
+    conn.on("open", () => {
+      conn.send({
+        type: "profile",
+        unitId: selectedUnit.id,
+        unitName: selectedUnit.name,
+        charName: selectedChar,
+        scope: scope,
+        avoidDotan: avoidDotan
+      });
+    });
+
+    conn.on("data", data => {
+      if (!data || typeof data !== "object") return;
+
+      if (data.type === "profile") {
+        const unitMatch =
+          (scope === "any" || data.unitId === selectedUnit.id) &&
+          (data.scope === "any" || data.unitId === selectedUnit.id);
+        const dotanMatch =
+          (!avoidDotan || data.charName !== selectedChar) &&
+          (!data.avoidDotan || data.charName !== selectedChar);
+
+        if (!unitMatch || !dotanMatch) {
+          conn.close();
+          return;
+        }
+
+        // 受付スロットが残っていれば確実に解放
+        if (receptionPeer) {
+          receptionPeer.destroy();
+          receptionPeer = null;
+        }
+
+        activeConn = conn;
+        partnerTitle.textContent = `相手: ${data.unitName} / ${data.charName}推し`;
+        addSystemMsg(`マッチング成立！相手は「${data.unitName}（${data.charName}推し）」さんです。`);
+      } else if (data.type === "chat" && typeof data.text === "string") {
+        addChatMsg(`${data.sender || "相手"}`, data.text.slice(0, 200), false);
+      }
+    });
+
+    conn.on("close", () => {
+      if (activeConn === conn) {
+        addSystemMsg("相手がチャットから退出しました。「退出・次へ」から新しい相手を探せます。");
+        partnerTitle.textContent = "通信終了";
+        activeConn = null;
+      }
+    });
+  }
+
+  // メッセージ送信（日本語限定・連投制限）
+  function sendMessage(rawText) {
+    const text = rawText.trim();
+    if (!text) return;
+
+    if (!activeConn || !activeConn.open) {
+      addSystemMsg("※まだ相手と繋がっていません。マッチング成立後に送信できます。");
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastSendTime < 800) {
+      addSystemMsg("※連続送信は少し間隔を空けてください。");
+      return;
+    }
+    lastSendTime = now;
+
+    // 日本語チェック（ひらがな・カタカナ・漢字）
+    const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/.test(text);
+    if (!hasJapanese) {
+      addSystemMsg("※日本語限定チャットです。日本語を含めて送信してください。");
+      return;
+    }
+
+    addChatMsg(`${selectedChar}推し（自分）`, text, true);
+    chatInput.value = "";
+
+    activeConn.send({
+      type: "chat",
+      sender: `${selectedChar}推し`,
+      text: text
+    });
+  }
+
+  chatForm.addEventListener("submit", e => {
+    e.preventDefault();
+    sendMessage(chatInput.value);
+  });
+
+  document.querySelectorAll(".quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      sendMessage(chip.dataset.text);
+    });
+  });
+
+  btnStartMatch.addEventListener("click", startMatching);
+
+  btnLeave.addEventListener("click", () => {
+    searchCancelled = true;
+    cleanupPeers();
+    chatScreen.style.display = "none";
+    setupScreen.style.display = "block";
+  });
+
+  // ページを閉じる・バックグラウンド移行時に受付スロットを解放
+  window.addEventListener("beforeunload", cleanupPeers);
+
+  renderUnits();
+</script>
+</body>
+</html>
