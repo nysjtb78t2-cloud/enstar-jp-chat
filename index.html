@@ -569,7 +569,7 @@
     <div class="quick-phrases">
       <button type="button" class="quick-chip" data-text="こんにちは！よろしくお願いします✨">こんにちは！よろしく✨</button>
       <button type="button" class="quick-chip" data-text="好きなストーリーは何ですか？">好きなストーリーは何ですか？</button>
-      <button type="button" class="quick-chip" data-text="推しの好きな楽曲どこですか？">好きな楽曲は？</button>
+      <button type="button" class="quick-chip" data-text="好きな曲は何ですか？">好きな曲は何ですか？</button>
       <button type="button" class="quick-chip" data-text="ありがとうございました！またどこかで👋">ありがとうございました👋</button>
     </div>
 
@@ -692,6 +692,7 @@
   let scanTimer = null;
   let retryTimer = null;
   let keepAliveTimer = null;
+  let handshakeTimer = null;
   let currentSlotIndex = 0;
   let isBusyHandshaking = false;
   let searchCancelled = false;
@@ -860,6 +861,7 @@
   function cleanupPeers() {
     clearTimeout(scanTimer);
     clearTimeout(retryTimer);
+    clearTimeout(handshakeTimer);
     clearInterval(keepAliveTimer);
     isBusyHandshaking = false;
     if (hostPeer) {
@@ -897,6 +899,8 @@
         clearInterval(keepAliveTimer);
         return;
       }
+
+      if (isBusyHandshaking) return;
 
       if (clientPeer && clientPeer.disconnected && !clientPeer.destroyed) {
         try { clientPeer.reconnect(); } catch (e) {}
@@ -962,11 +966,11 @@
   }
 
   function tryOwnUnitSlot(scope, avoidDotan, slotIndex) {
-    if (searchCancelled || (activeConn && activeConn.open)) return;
+    if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open)) return;
 
     const slot = slotIndex % UNIT_MAX_SLOTS;
     currentSlotIndex = slot;
-    const slotId = `enstar-jp-v12-u-${selectedUnit.id}-s${slot}`;
+    const slotId = `enstar-jp-v13-u-${selectedUnit.id}-s${slot}`;
 
     if (hostPeer) {
       try { hostPeer.destroy(); } catch (e) {}
@@ -977,7 +981,7 @@
     hostPeer = p;
 
     p.on("open", () => {
-      if (searchCancelled || (activeConn && activeConn.open)) {
+      if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open)) {
         p.destroy();
         return;
       }
@@ -1020,20 +1024,22 @@
             }
           }, 250);
 
-          setTimeout(() => {
+          // 通信遅延を考慮し、6秒以内に本接続が完了しなかった場合のみ受付を再開
+          clearTimeout(handshakeTimer);
+          handshakeTimer = setTimeout(() => {
             if (!searchCancelled && (!activeConn || !activeConn.open)) {
               isBusyHandshaking = false;
               tryOwnUnitSlot(scope, avoidDotan, 0);
             }
-          }, 2000);
+          }, 6000);
         });
       });
     });
 
     p.on("disconnected", () => {
-      if (!searchCancelled && !activeConn && hostPeer === p && !p.destroyed) {
+      if (!searchCancelled && !isBusyHandshaking && !activeConn && hostPeer === p && !p.destroyed) {
         setTimeout(() => {
-          if (!searchCancelled && !activeConn && hostPeer === p && !p.destroyed) {
+          if (!searchCancelled && !isBusyHandshaking && !activeConn && hostPeer === p && !p.destroyed) {
             try {
               p.reconnect();
             } catch (e) {
@@ -1047,7 +1053,7 @@
     p.on("error", err => {
       try { p.destroy(); } catch (e) {}
       if (hostPeer === p) hostPeer = null;
-      if (searchCancelled || (activeConn && activeConn.open)) return;
+      if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open)) return;
 
       if (err && err.type === "unavailable-id") {
         knockSlot(slotId, scope, avoidDotan, () => {
@@ -1060,7 +1066,7 @@
   }
 
   function knockSlot(slotId, scope, avoidDotan, onNext, onVacant) {
-    if (!clientPeer || clientPeer.destroyed || searchCancelled || (activeConn && activeConn.open)) return;
+    if (!clientPeer || clientPeer.destroyed || searchCancelled || isBusyHandshaking || (activeConn && activeConn.open)) return;
 
     const knockConn = clientPeer.connect(slotId, { reliable: true });
     let handled = false;
@@ -1124,6 +1130,8 @@
     if (searchCancelled || (activeConn && activeConn.open)) return;
     clearTimeout(scanTimer);
     clearTimeout(retryTimer);
+    clearTimeout(handshakeTimer);
+    isBusyHandshaking = false;
     const waitMs = 3000 + Math.floor(Math.random() * 1500);
     addSystemMsg("通信を一時再接続しています...");
     retryTimer = setTimeout(() => {
@@ -1137,7 +1145,7 @@
     if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open) || !clientPeer || clientPeer.destroyed) return;
 
     const targetUnitId = otherUnits[unitIdx % otherUnits.length];
-    const targetSlotId = `enstar-jp-v12-u-${targetUnitId}-s${subSlot}`;
+    const targetSlotId = `enstar-jp-v13-u-${targetUnitId}-s${subSlot}`;
 
     const moveToNextSubSlot = () => {
       if (searchCancelled || isBusyHandshaking || activeConn) return;
@@ -1209,6 +1217,7 @@
         activeConn = conn;
         clearTimeout(scanTimer);
         clearTimeout(retryTimer);
+        clearTimeout(handshakeTimer);
         clearInterval(keepAliveTimer);
 
         if (hostPeer) {
@@ -1286,7 +1295,7 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !searchCancelled && !activeConn && chatScreen.style.display === "flex") {
+    if (document.visibilityState === "visible" && !searchCancelled && !isBusyHandshaking && !activeConn && chatScreen.style.display === "flex") {
       const scope = document.querySelector('input[name="matchScope"]:checked').value;
       const avoidDotan = avoidDotanCheckbox.checked;
       if (!hostPeer || hostPeer.destroyed || hostPeer.disconnected) {
