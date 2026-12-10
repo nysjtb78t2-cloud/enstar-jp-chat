@@ -666,13 +666,12 @@
       id: "others",
       name: "その他（ゲートキーパー・先生・誠矢）",
       fullWidth: true,
-      members: ["ゲートキーパー", "佐賀美 陣", "椚 章臣", "氷鷹 誠矢"]
+      members: ["ゲートキーパー", "佐賀美 陣", "椚 章臣", "氷鷹 誠矢", "ナイス・アルネブ・サンダー"]
     }
   ];
 
-  // 2人即マッチ（必ず0番から順詰め）＋ 高負荷分散（合計1,350枠）
-  const ANY_SCOPE_MAX_SLOTS = 500;
-  const SAME_SCOPE_MAX_SLOTS = 50;
+  // 各ユニット最大60枠 × 17グループ ＝ 合計1,020枠の共通レーン
+  const UNIT_MAX_SLOTS = 60;
 
   const PEER_CONFIG = {
     debug: 0,
@@ -852,14 +851,38 @@
     activeConn = null;
   }
 
-  function getSlotId(scope, slotIndex) {
+  // 「同グループ限定」と「全ユニットOK」が合流できる探索キューを構築
+  function buildSearchQueue(scope) {
+    const myUnitId = selectedUnit.id;
+    const queue = [];
+
     if (scope === "same") {
-      const slot = slotIndex % SAME_SCOPE_MAX_SLOTS;
-      return `enstar-jp-v4-unit-${selectedUnit.id}-s${slot}`;
+      // 同グループ限定：自分のユニットの0番〜59番だけを順番に探す
+      for (let s = 0; s < UNIT_MAX_SLOTS; s++) {
+        queue.push({ unitId: myUnitId, slot: s, isOwnUnit: true });
+      }
     } else {
-      const slot = slotIndex % ANY_SCOPE_MAX_SLOTS;
-      return `enstar-jp-v4-any-s${slot}`;
+      // 全ユニットOK：まず自分のユニットの0番〜2番を優先確認（同ユニ限定の人とも即合流）
+      for (let s = 0; s < 3; s++) {
+        queue.push({ unitId: myUnitId, slot: s, isOwnUnit: true });
+      }
+      // 次に他16ユニットの0番〜2番をシャッフルして巡回（全ユニットの人と合流）
+      const otherUnits = UNITS_DATA.filter(u => u.id !== myUnitId).map(u => u.id);
+      for (let i = otherUnits.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [otherUnits[i], otherUnits[j]] = [otherUnits[j], otherUnits[i]];
+      }
+      for (let s = 0; s < 3; s++) {
+        for (const uId of otherUnits) {
+          queue.push({ unitId: uId, slot: s, isOwnUnit: false });
+        }
+      }
+      // それでも見つからなければ、自分のユニットの3番〜59番に入って待機する
+      for (let s = 3; s < UNIT_MAX_SLOTS; s++) {
+        queue.push({ unitId: myUnitId, slot: s, isOwnUnit: true });
+      }
     }
+    return queue;
   }
 
   function startMatching() {
@@ -879,11 +902,12 @@
     partnerTitle.textContent = "相手を検索中...";
     addSystemMsg("接続しています...");
 
+    const searchQueue = buildSearchQueue(scope);
     chatPeer = new Peer(PEER_CONFIG);
 
     chatPeer.on("open", myChatPeerId => {
       if (searchCancelled) return;
-      searchSlotSequentially(myChatPeerId, scope, avoidDotan, 0);
+      processSearchQueue(myChatPeerId, scope, avoidDotan, searchQueue, 0);
     });
 
     chatPeer.on("connection", conn => {
@@ -905,10 +929,19 @@
     });
   }
 
-  function searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex) {
+  function processSearchQueue(myChatPeerId, scope, avoidDotan, queue, index) {
     if (searchCancelled || (activeConn && activeConn.open)) return;
 
-    const slotId = getSlotId(scope, slotIndex);
+    const target = queue[index % queue.length];
+    const slotId = `enstar-jp-v5-u-${target.unitId}-s${target.slot}`;
+
+    // 他ユニットの部屋を覗くときは「空き部屋を作らずノックだけ」行う
+    if (!target.isOwnUnit) {
+      knockSlotOnly(myChatPeerId, scope, avoidDotan, queue, index, slotId);
+      return;
+    }
+
+    // 自分のユニットの部屋なら「空き部屋があれば自分が待機ホストになる」
     const tempReception = new Peer(slotId, PEER_CONFIG);
     receptionPeer = tempReception;
 
@@ -918,7 +951,7 @@
         return;
       }
       partnerTitle.textContent = "条件に合う相手を待機中...";
-      if (slotIndex === 0) {
+      if (target.slot === 0) {
         addSystemMsg("受付完了！同じ条件のプロデューサーが来るのを待っています...");
       }
 
@@ -962,7 +995,7 @@
           setTimeout(() => {
             if (!searchCancelled && (!activeConn || !activeConn.open)) {
               isBusyAccepting = false;
-              searchSlotSequentially(myChatPeerId, scope, avoidDotan, 0);
+              processSearchQueue(myChatPeerId, scope, avoidDotan, queue, 0);
             }
           }, 1800);
         });
@@ -975,58 +1008,64 @@
       if (searchCancelled || (activeConn && activeConn.open)) return;
 
       if (err.type === "unavailable-id") {
-        const knockConn = chatPeer.connect(slotId, { reliable: true });
-        let handled = false;
-
-        const knockTimeout = setTimeout(() => {
-          if (!handled && !searchCancelled && !activeConn) {
-            knockConn.close();
-            const jitter = 80 + Math.floor(Math.random() * 250);
-            setTimeout(() => {
-              searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
-            }, jitter);
-          }
-        }, 1200);
-
-        knockConn.on("open", () => {
-          knockConn.send({
-            type: "knock",
-            unitId: selectedUnit.id,
-            charName: selectedChar,
-            scope: scope,
-            avoidDotan: avoidDotan
-          });
-        });
-
-        knockConn.on("data", res => {
-          handled = true;
-          clearTimeout(knockTimeout);
-          knockConn.close();
-
-          if (res && res.type === "accept" && res.targetChatId) {
-            const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
-            setupChatChannel(directConn, scope, avoidDotan);
-          } else {
-            const jitter = 50 + Math.floor(Math.random() * 150);
-            setTimeout(() => {
-              searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
-            }, jitter);
-          }
-        });
-
-        knockConn.on("error", () => {
-          clearTimeout(knockTimeout);
-          if (!handled && !searchCancelled && !activeConn) {
-            const jitter = 80 + Math.floor(Math.random() * 250);
-            setTimeout(() => {
-              searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
-            }, jitter);
-          }
-        });
+        knockSlotOnly(myChatPeerId, scope, avoidDotan, queue, index, slotId);
       } else {
-        const jitter = 300 + Math.floor(Math.random() * 400);
+        const jitter = 250 + Math.floor(Math.random() * 350);
         setTimeout(() => {
-          searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
+          processSearchQueue(myChatPeerId, scope, avoidDotan, queue, index + 1);
+        }, jitter);
+      }
+    });
+  }
+
+  function knockSlotOnly(myChatPeerId, scope, avoidDotan, queue, index, slotId) {
+    const knockConn = chatPeer.connect(slotId, { reliable: true });
+    let handled = false;
+    const isOtherUnitScan = !queue[index % queue.length].isOwnUnit;
+    const timeoutMs = isOtherUnitScan ? 450 : 1100;
+
+    const knockTimeout = setTimeout(() => {
+      if (!handled && !searchCancelled && !activeConn) {
+        knockConn.close();
+        const jitter = isOtherUnitScan ? 20 : (60 + Math.floor(Math.random() * 180));
+        setTimeout(() => {
+          processSearchQueue(myChatPeerId, scope, avoidDotan, queue, index + 1);
+        }, jitter);
+      }
+    }, timeoutMs);
+
+    knockConn.on("open", () => {
+      knockConn.send({
+        type: "knock",
+        unitId: selectedUnit.id,
+        charName: selectedChar,
+        scope: scope,
+        avoidDotan: avoidDotan
+      });
+    });
+
+    knockConn.on("data", res => {
+      handled = true;
+      clearTimeout(knockTimeout);
+      knockConn.close();
+
+      if (res && res.type === "accept" && res.targetChatId) {
+        const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
+        setupChatChannel(directConn, scope, avoidDotan);
+      } else {
+        const jitter = isOtherUnitScan ? 20 : (50 + Math.floor(Math.random() * 140));
+        setTimeout(() => {
+          processSearchQueue(myChatPeerId, scope, avoidDotan, queue, index + 1);
+        }, jitter);
+      }
+    });
+
+    knockConn.on("error", () => {
+      clearTimeout(knockTimeout);
+      if (!handled && !searchCancelled && !activeConn) {
+        const jitter = isOtherUnitScan ? 20 : (60 + Math.floor(Math.random() * 180));
+        setTimeout(() => {
+          processSearchQueue(myChatPeerId, scope, avoidDotan, queue, index + 1);
         }, jitter);
       }
     });
