@@ -671,7 +671,7 @@
   ];
 
   const UNIT_MAX_SLOTS = 60;
-  const OTHER_UNIT_SCAN_DEPTH = 10; // 他ユニット検索時に巡回する先頭枠数（s0〜s9）
+  const OTHER_UNIT_SCAN_DEPTH = 10;
 
   const PEER_CONFIG = {
     debug: 0,
@@ -723,6 +723,18 @@
     const clean = (rawAge || "").trim();
     if (!clean) return "";
     return /^\d+$/.test(clean) ? `・${clean}歳` : `・${clean}`;
+  }
+
+  function checkCompatible(myUnitId, myChar, myScope, myAvoidDotan, otherUnitId, otherChar, otherScope, otherAvoidDotan) {
+    const sameUnit = myUnitId === otherUnitId;
+    const iAcceptOther = (myScope === "any") || sameUnit;
+    const otherAcceptsMe = (otherScope === "any") || sameUnit;
+    if (!iAcceptOther || !otherAcceptsMe) return false;
+
+    const sameChar = myChar === otherChar;
+    if ((myAvoidDotan || otherAvoidDotan) && sameChar) return false;
+
+    return true;
   }
 
   function renderUnits() {
@@ -954,7 +966,7 @@
 
     const slot = slotIndex % UNIT_MAX_SLOTS;
     currentSlotIndex = slot;
-    const slotId = `enstar-jp-v11-u-${selectedUnit.id}-s${slot}`;
+    const slotId = `enstar-jp-v12-u-${selectedUnit.id}-s${slot}`;
 
     if (hostPeer) {
       try { hostPeer.destroy(); } catch (e) {}
@@ -982,14 +994,12 @@
             return;
           }
 
-          const unitMatch =
-            (scope === "any" || data.unitId === selectedUnit.id) &&
-            (data.scope === "any" || data.unitId === selectedUnit.id);
-          const dotanMatch =
-            (!avoidDotan || data.charName !== selectedChar) &&
-            (!data.avoidDotan || data.charName !== selectedChar);
+          const ok = checkCompatible(
+            selectedUnit.id, selectedChar, scope, avoidDotan,
+            data.unitId, data.charName, data.scope, data.avoidDotan
+          );
 
-          if (!unitMatch || !dotanMatch) {
+          if (!ok) {
             knockConn.send({ type: "reject" });
             setTimeout(() => knockConn.close(), 100);
             return;
@@ -1049,7 +1059,6 @@
     });
   }
 
-  // onVacant: その枠に誰も待機していなかった場合に呼ばれるコールバック
   function knockSlot(slotId, scope, avoidDotan, onNext, onVacant) {
     if (!clientPeer || clientPeer.destroyed || searchCancelled || (activeConn && activeConn.open)) return;
 
@@ -1124,14 +1133,11 @@
     }, waitMs);
   }
 
-  // 他ユニット検索：各ユニットの s0〜s9 を順番に確認。
-  // s0 が「同グループ限定」で断られても s1, s2... にいる「全ユニットOK」の人まで探し、
-  // 空き枠（誰もいない番号）に当たったら即座に次のユニットへ移動する。
   function scanOtherUnitSlots(scope, avoidDotan, otherUnits, unitIdx, subSlot) {
     if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open) || !clientPeer || clientPeer.destroyed) return;
 
     const targetUnitId = otherUnits[unitIdx % otherUnits.length];
-    const targetSlotId = `enstar-jp-v11-u-${targetUnitId}-s${subSlot}`;
+    const targetSlotId = `enstar-jp-v12-u-${targetUnitId}-s${subSlot}`;
 
     const moveToNextSubSlot = () => {
       if (searchCancelled || isBusyHandshaking || activeConn) return;
@@ -1153,8 +1159,6 @@
       }, 450);
     };
 
-    // onNext（先客がいたが条件不一致/話中）→ 同じユニットの次の枠（s1, s2...）を確認
-    // onVacant（その枠に誰もいない）→ それ以降の枠も空なので次のユニットへ移動
     knockSlot(targetSlotId, scope, avoidDotan, moveToNextSubSlot, moveToNextUnit);
   }
 
@@ -1189,14 +1193,12 @@
           return;
         }
 
-        const unitMatch =
-          (scope === "any" || data.unitId === selectedUnit.id) &&
-          (data.scope === "any" || data.unitId === selectedUnit.id);
-        const dotanMatch =
-          (!avoidDotan || data.charName !== selectedChar) &&
-          (!data.avoidDotan || data.charName !== selectedChar);
+        const ok = checkCompatible(
+          selectedUnit.id, selectedChar, scope, avoidDotan,
+          data.unitId, data.charName, data.scope, data.avoidDotan
+        );
 
-        if (!unitMatch || !dotanMatch) {
+        if (!ok) {
           conn.close();
           isBusyHandshaking = false;
           if (onRejected) onRejected();
