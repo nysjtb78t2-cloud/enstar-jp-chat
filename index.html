@@ -86,6 +86,41 @@
       justify-content: space-between;
     }
 
+    .profile-inputs {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+    }
+
+    .input-field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-field-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .text-input {
+      width: 100%;
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .text-input:focus {
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+
     .unit-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -233,6 +268,7 @@
       justify-content: space-between;
       align-items: center;
       font-size: 12px;
+      gap: 8px;
     }
 
     .partner-info {
@@ -389,7 +425,23 @@
   <div id="setup-screen">
     <div class="card">
       <div class="section-title">
-        <span>1. 自分の推しグループ（全17枠）</span>
+        <span>1. 自分のプロフィール（任意）</span>
+      </div>
+      <div class="profile-inputs">
+        <div class="input-field-group">
+          <label for="user-name-input">名前（未記入でもOK）</label>
+          <input type="text" id="user-name-input" class="text-input" placeholder="例：あんず" maxlength="15">
+        </div>
+        <div class="input-field-group">
+          <label for="user-age-input">年齢（未記入OK）</label>
+          <input type="text" id="user-age-input" class="text-input" placeholder="例：20 / 20代" maxlength="10">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>2. 自分の推しグループ（全17枠）</span>
         <button type="button" class="random-btn" id="btn-random-pick">🎲 ランダム選択</button>
       </div>
       <div class="unit-grid" id="unit-grid"></div>
@@ -397,14 +449,14 @@
 
     <div class="card" id="char-card" style="display:none;">
       <div class="section-title">
-        <span id="char-section-label">2. 推しキャラクターを選択</span>
+        <span id="char-section-label">3. 推しキャラクターを選択</span>
       </div>
       <div class="char-list" id="char-list"></div>
     </div>
 
     <div class="card">
       <div class="section-title">
-        <span>3. マッチング相手の条件</span>
+        <span>4. マッチング相手の条件</span>
       </div>
       <div class="option-group">
         <label class="radio-card selected" id="scope-same-label">
@@ -419,7 +471,7 @@
           <input type="radio" name="matchScope" value="any">
           <div class="radio-text">
             <strong>どのユニットの人でも話せる</strong>
-            <span>箱・ユニットを問わず、日本語話者のプロデューサーとランダムに繋がります</span>
+            <span>箱・ユニットを問わず、プロデューサーとランダムに繋がります</span>
           </div>
         </label>
 
@@ -455,7 +507,7 @@
 
     <div class="quick-phrases">
       <button type="button" class="quick-chip" data-text="こんにちは！よろしくお願いします✨">こんにちは！よろしく✨</button>
-      <button type="button" class="quick-chip" data-text="今のイベント走ってますか？">イベ走ってますか？</button>
+      <button type="button" class="quick-chip" data-text="好きなストーリーは何ですか？">好きなストーリーは何ですか？</button>
       <button type="button" class="quick-chip" data-text="推しの好きな楽曲どこですか？">好きな楽曲は？</button>
       <button type="button" class="quick-chip" data-text="ありがとうございました！またどこかで👋">ありがとうございました👋</button>
     </div>
@@ -568,6 +620,8 @@
   let searchCancelled = false;
   let lastSendTime = 0;
 
+  const userNameInput = document.getElementById("user-name-input");
+  const userAgeInput = document.getElementById("user-age-input");
   const unitGrid = document.getElementById("unit-grid");
   const charCard = document.getElementById("char-card");
   const charList = document.getElementById("char-list");
@@ -582,6 +636,17 @@
   const chatForm = document.getElementById("chat-form");
   const chatInput = document.getElementById("chat-input");
   const btnLeave = document.getElementById("btn-leave");
+
+  function getMyDisplayName() {
+    const rawName = userNameInput.value.trim();
+    return rawName ? `${rawName}（${selectedChar}推し）` : `${selectedChar}推し`;
+  }
+
+  function formatAgeTag(rawAge) {
+    const clean = (rawAge || "").trim();
+    if (!clean) return "";
+    return /^\d+$/.test(clean) ? `・${clean}歳` : `・${clean}`;
+  }
 
   function renderUnits() {
     unitGrid.innerHTML = "";
@@ -724,6 +789,7 @@
   function startMatching() {
     const scope = document.querySelector('input[name="matchScope"]:checked').value;
     const avoidDotan = avoidDotanCheckbox.checked;
+    const myAgeTag = formatAgeTag(userAgeInput.value);
 
     cleanupPeers();
     searchCancelled = false;
@@ -733,7 +799,7 @@
 
     const scopeText = scope === "same" ? "同グループ限定" : "全ユニットOK";
     const dotanText = avoidDotan ? "・同担避けON" : "";
-    myConditionSummary.textContent = `自分: ${selectedUnit.name} / ${selectedChar}推し（${scopeText}${dotanText}）`;
+    myConditionSummary.textContent = `自分: ${getMyDisplayName()}${myAgeTag}（${selectedUnit.name} / ${scopeText}${dotanText}）`;
     partnerTitle.textContent = "相手を検索中...";
     addSystemMsg("接続しています...");
 
@@ -872,6 +938,8 @@
     conn.on("open", () => {
       conn.send({
         type: "profile",
+        userName: userNameInput.value.trim().slice(0, 15),
+        userAge: userAgeInput.value.trim().slice(0, 10),
         unitId: selectedUnit.id,
         unitName: selectedUnit.name,
         charName: selectedChar,
@@ -902,8 +970,10 @@
         }
 
         activeConn = conn;
-        partnerTitle.textContent = `相手: ${data.unitName} / ${data.charName}推し`;
-        addSystemMsg(`マッチング成立！相手は「${data.unitName}（${data.charName}推し）」さんです。`);
+        const partnerName = data.userName ? `${data.userName}（${data.charName}推し）` : `${data.charName}推し`;
+        const partnerAge = formatAgeTag(data.userAge);
+        partnerTitle.textContent = `相手: ${partnerName} / ${data.unitName}${partnerAge}`;
+        addSystemMsg(`マッチング成立！相手は「${partnerName}・${data.unitName}${partnerAge}」さんです。`);
       } else if (data.type === "chat" && typeof data.text === "string") {
         addChatMsg(`${data.sender || "相手"}`, data.text.slice(0, 200), false);
       }
@@ -934,12 +1004,13 @@
     }
     lastSendTime = now;
 
-    addChatMsg(`${selectedChar}推し（自分）`, text, true);
+    const myDisplay = getMyDisplayName();
+    addChatMsg(`${myDisplay}（自分）`, text, true);
     chatInput.value = "";
 
     activeConn.send({
       type: "chat",
-      sender: `${selectedChar}推し`,
+      sender: myDisplay,
       text: text
     });
   }
