@@ -12,16 +12,17 @@
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     :root {
-      --bg-color: #f4f6f9;
-      --card-bg: #ffffff;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --text-main: #1e293b;
+      --bg-grad: linear-gradient(160deg, #fdf2f8 0%, #f5f3ff 48%, #eff6ff 100%);
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --primary: #ec4899;
+      --primary-grad: linear-gradient(135deg, #f472b6 0%, #a855f7 100%);
+      --primary-soft: #fdf2f8;
+      --primary-border: #f9a8d4;
+      --text-main: #334155;
       --text-sub: #64748b;
-      --border: #e2e8f0;
-      --danger: #ef4444;
-      --success: #10b981;
-      --accent-soft: #eff6ff;
+      --border: #f1e6f4;
+      --danger: #f43f5e;
+      --shadow-soft: 0 8px 24px rgba(168, 85, 247, 0.08);
     }
 
     * {
@@ -32,17 +33,20 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-      background-color: var(--bg-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background: var(--bg-grad);
+      background-attachment: fixed;
       color: var(--text-main);
-      line-height: 1.5;
+      line-height: 1.55;
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
     }
 
     header {
-      background: var(--card-bg);
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 14px 16px;
       text-align: center;
@@ -53,8 +57,12 @@
 
     header h1 {
       font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: linear-gradient(135deg, #db2777 0%, #7e22ce 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline-block;
     }
 
     main {
@@ -69,21 +77,40 @@
 
     .card {
       background: var(--card-bg);
-      border-radius: 16px;
+      border-radius: 22px;
       padding: 18px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-      border: 1px solid var(--border);
+      box-shadow: var(--shadow-soft);
+      border: 1.5px solid #ffffff;
       margin-bottom: 16px;
     }
 
     .section-title {
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--text-main);
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--primary-grad);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
     }
 
     .profile-inputs {
@@ -95,50 +122,53 @@
     .input-field-group {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .input-field-group label {
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-sub);
+      padding-left: 2px;
     }
 
     .text-input {
       width: 100%;
-      background: #f8fafc;
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
+      background: #faf5ff;
+      border: 1.5px solid #e9d5ff;
+      border-radius: 14px;
+      padding: 11px 13px;
       font-size: 14px;
       color: var(--text-main);
       outline: none;
-      transition: border-color 0.15s;
+      transition: all 0.2s ease;
     }
 
     .text-input:focus {
-      border-color: var(--primary);
+      border-color: #d946ef;
       background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(232, 121, 249, 0.15);
     }
 
     .unit-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 9px;
     }
 
     .unit-btn {
-      background: #f8fafc;
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 8px;
+      background: #ffffff;
+      border: 1.5px solid #ede9fe;
+      border-radius: 14px;
+      padding: 12px 8px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-main);
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.18s ease;
       text-align: center;
       word-break: keep-all;
+      box-shadow: 0 2px 6px rgba(148, 163, 184, 0.06);
     }
 
     .unit-btn.full-width {
@@ -146,76 +176,86 @@
     }
 
     .unit-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--primary);
-      color: var(--primary);
-      box-shadow: 0 0 0 1px var(--primary);
+      background: var(--primary-grad);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.28);
+      transform: translateY(-1px);
     }
 
     .char-list {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
 
     .char-chip {
-      background: #f8fafc;
-      border: 1.5px solid var(--border);
+      background: #faf5ff;
+      border: 1.5px solid #e9d5ff;
       border-radius: 999px;
-      padding: 7px 14px;
+      padding: 8px 15px;
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .char-chip.active {
+      background: var(--primary-grad);
+      border-color: transparent;
+      color: #ffffff;
+      font-weight: 800;
+      box-shadow: 0 4px 10px rgba(168, 85, 247, 0.25);
+    }
+
+    .random-btn {
+      background: #fdf2f8;
+      border: 1.5px solid #fbcfe8;
+      color: #db2777;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
       cursor: pointer;
       transition: all 0.15s;
     }
 
-    .char-chip.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff;
-      font-weight: 700;
-    }
-
-    .random-btn {
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+    .random-btn:active {
+      transform: scale(0.96);
     }
 
     .option-group {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .radio-card {
       display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding: 12px;
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
+      gap: 11px;
+      padding: 13px 14px;
+      border: 1.5px solid #ede9fe;
+      border-radius: 16px;
       cursor: pointer;
       background: #ffffff;
+      transition: all 0.18s ease;
     }
 
     .radio-card.selected {
-      border-color: var(--primary);
-      background: var(--accent-soft);
+      border-color: #f472b6;
+      background: linear-gradient(135deg, #fdf2f8 0%, #faf5ff 100%);
+      box-shadow: 0 3px 10px rgba(244, 114, 182, 0.12);
     }
 
     .radio-card input[type="radio"],
     .radio-card input[type="checkbox"] {
       margin-top: 3px;
-      accent-color: var(--primary);
-      width: 16px;
-      height: 16px;
+      accent-color: #ec4899;
+      width: 17px;
+      height: 17px;
       flex-shrink: 0;
     }
 
@@ -234,19 +274,25 @@
 
     .primary-btn {
       width: 100%;
-      background: var(--primary);
+      background: var(--primary-grad);
       color: #ffffff;
       border: none;
-      border-radius: 12px;
-      padding: 15px;
+      border-radius: 999px;
+      padding: 16px 20px;
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 800;
+      letter-spacing: 0.02em;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      box-shadow: 0 6px 18px rgba(236, 72, 153, 0.32);
+      transition: all 0.2s ease;
+    }
+
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.98);
     }
 
     .primary-btn:disabled {
-      background: #94a3b8;
+      background: #cbd5e1;
       box-shadow: none;
       cursor: not-allowed;
     }
@@ -255,40 +301,43 @@
     #chat-screen {
       display: none;
       flex-direction: column;
-      height: calc(100dvh - 54px);
+      height: calc(100dvh - 62px);
     }
 
     .chat-status-bar {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1.5px solid #fbcfe8;
+      border-radius: 18px;
+      padding: 11px 14px;
       margin-bottom: 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 12px;
       gap: 8px;
+      box-shadow: var(--shadow-soft);
     }
 
     .partner-info {
-      font-weight: 700;
-      color: var(--text-main);
+      font-weight: 800;
+      color: #be185d;
+      font-size: 13px;
     }
 
     .partner-sub {
       color: var(--text-sub);
       font-size: 11px;
+      margin-top: 1px;
     }
 
     .leave-btn {
-      background: #fee2e2;
+      background: #ffe4e6;
       color: var(--danger);
-      border: none;
-      border-radius: 8px;
-      padding: 6px 10px;
+      border: 1px solid #fecdd3;
+      border-radius: 999px;
+      padding: 7px 13px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
       flex-shrink: 0;
     }
@@ -296,22 +345,24 @@
     .messages-area {
       flex: 1;
       overflow-y: auto;
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1.5px solid #ffffff;
+      border-radius: 22px;
       padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 11px;
       margin-bottom: 10px;
+      box-shadow: var(--shadow-soft);
     }
 
     .sys-msg {
       text-align: center;
       font-size: 11.5px;
-      color: var(--text-sub);
-      background: #f8fafc;
-      padding: 6px 12px;
+      font-weight: 600;
+      color: #7e22ce;
+      background: #f3e8ff;
+      padding: 6px 14px;
       border-radius: 999px;
       align-self: center;
       max-width: 92%;
@@ -320,7 +371,7 @@
     .msg-row {
       display: flex;
       flex-direction: column;
-      max-width: 80%;
+      max-width: 82%;
     }
 
     .msg-row.me {
@@ -335,33 +386,38 @@
 
     .msg-sender {
       font-size: 11px;
+      font-weight: 700;
       color: var(--text-sub);
-      margin-bottom: 2px;
-      padding: 0 4px;
+      margin-bottom: 3px;
+      padding: 0 6px;
     }
 
     .msg-bubble {
-      padding: 10px 14px;
-      border-radius: 16px;
+      padding: 11px 15px;
+      border-radius: 20px;
       font-size: 14px;
+      line-height: 1.45;
       word-break: break-word;
     }
 
     .msg-row.me .msg-bubble {
-      background: var(--primary);
+      background: var(--primary-grad);
       color: #ffffff;
-      border-bottom-right-radius: 4px;
+      border-bottom-right-radius: 6px;
+      box-shadow: 0 3px 10px rgba(236, 72, 153, 0.22);
     }
 
     .msg-row.partner .msg-bubble {
-      background: #f1f5f9;
+      background: #ffffff;
       color: var(--text-main);
-      border-bottom-left-radius: 4px;
+      border: 1.5px solid #f3e8ff;
+      border-bottom-left-radius: 6px;
+      box-shadow: 0 2px 6px rgba(148, 163, 184, 0.08);
     }
 
     .quick-phrases {
       display: flex;
-      gap: 6px;
+      gap: 7px;
       overflow-x: auto;
       padding-bottom: 6px;
       margin-bottom: 4px;
@@ -369,22 +425,25 @@
 
     .quick-chip {
       background: #ffffff;
-      border: 1px solid var(--border);
+      border: 1.5px solid #fbcfe8;
       border-radius: 999px;
-      padding: 5px 11px;
+      padding: 6px 13px;
       font-size: 12px;
+      font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
-      color: var(--text-main);
+      color: #be185d;
+      box-shadow: 0 2px 5px rgba(236, 72, 153, 0.06);
     }
 
     .input-bar {
       display: flex;
       gap: 8px;
       background: #ffffff;
-      padding: 8px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      padding: 7px 8px 7px 14px;
+      border: 1.5px solid #f9a8d4;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(236, 72, 153, 0.1);
     }
 
     .input-bar input {
@@ -392,32 +451,34 @@
       border: none;
       outline: none;
       font-size: 15px;
-      padding: 4px 6px;
+      background: transparent;
+      color: var(--text-main);
     }
 
     .send-btn {
-      background: var(--primary);
+      background: var(--primary-grad);
       color: #ffffff;
       border: none;
-      border-radius: 10px;
-      padding: 8px 16px;
+      border-radius: 999px;
+      padding: 9px 18px;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
+      box-shadow: 0 3px 8px rgba(236, 72, 153, 0.25);
     }
 
     .notice-footer {
       font-size: 11px;
       color: var(--text-sub);
       text-align: center;
-      margin-top: 10px;
+      margin-top: 12px;
     }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>あんスタ！！推し語りランダムチャット</h1>
+  <h1>✦ あんスタ！！推し語りランダムチャット ✦</h1>
 </header>
 
 <main>
@@ -425,7 +486,7 @@
   <div id="setup-screen">
     <div class="card">
       <div class="section-title">
-        <span>1. 自分のプロフィール（任意）</span>
+        <span class="step-badge"><span class="step-num">1</span> 自分のプロフィール（任意）</span>
       </div>
       <div class="profile-inputs">
         <div class="input-field-group">
@@ -441,7 +502,7 @@
 
     <div class="card">
       <div class="section-title">
-        <span>2. 自分の推しグループ（全17枠）</span>
+        <span class="step-badge"><span class="step-num">2</span> 自分の推しグループ（全17枠）</span>
         <button type="button" class="random-btn" id="btn-random-pick">🎲 ランダム選択</button>
       </div>
       <div class="unit-grid" id="unit-grid"></div>
@@ -449,14 +510,14 @@
 
     <div class="card" id="char-card" style="display:none;">
       <div class="section-title">
-        <span id="char-section-label">3. 推しキャラクターを選択</span>
+        <span class="step-badge" id="char-section-label"><span class="step-num">3</span> 推しキャラクターを選択</span>
       </div>
       <div class="char-list" id="char-list"></div>
     </div>
 
     <div class="card">
       <div class="section-title">
-        <span>4. マッチング相手の条件</span>
+        <span class="step-badge"><span class="step-num">4</span> マッチング相手の条件</span>
       </div>
       <div class="option-group">
         <label class="radio-card selected" id="scope-same-label">
@@ -719,7 +780,7 @@
 
     if (selectedUnit && selectedChar) {
       btnStartMatch.disabled = false;
-      btnStartMatch.textContent = `「${selectedChar}」推しとしてマッチング開始`;
+      btnStartMatch.textContent = `✨「${selectedChar}」推しとしてマッチング開始`;
     } else if (selectedUnit) {
       btnStartMatch.disabled = true;
       btnStartMatch.textContent = "推しキャラクターを選択してください";
@@ -822,7 +883,6 @@
 
     chatPeer.on("open", myChatPeerId => {
       if (searchCancelled) return;
-      // 必ず0番から順番に確認（2人しかいなくても100%確実に0番で即出会う）
       searchSlotSequentially(myChatPeerId, scope, avoidDotan, 0);
     });
 
@@ -852,7 +912,6 @@
     const tempReception = new Peer(slotId, PEER_CONFIG);
     receptionPeer = tempReception;
 
-    // 1. このスロットが空いていれば、自分が待機ホストになる（1人目は必ず0番に入る）
     tempReception.on("open", () => {
       if (searchCancelled || (activeConn && activeConn.open)) {
         tempReception.destroy();
@@ -867,7 +926,6 @@
         knockConn.on("data", data => {
           if (!data || data.type !== "knock") return;
 
-          // すでに別の人と成立処理中なら、次の人が待たされないよう即座に次枠へ案内
           if (isBusyAccepting || (activeConn && activeConn.open)) {
             knockConn.send({ type: "busy" });
             setTimeout(() => knockConn.close(), 100);
@@ -887,7 +945,6 @@
             return;
           }
 
-          // 条件一致！二重マッチをロックし、会話用IDを相手に渡す
           isBusyAccepting = true;
           knockConn.send({
             type: "accept",
@@ -902,7 +959,6 @@
             }
           }, 300);
 
-          // 相手からの本接続が1.8秒以内に来なかった場合の保険（ロック解除して再待機）
           setTimeout(() => {
             if (!searchCancelled && (!activeConn || !activeConn.open)) {
               isBusyAccepting = false;
@@ -913,7 +969,6 @@
       });
     });
 
-    // 2. すでに先客が待機中（unavailable-id）なら、その部屋にノックして条件確認する
     tempReception.on("error", err => {
       tempReception.destroy();
       if (receptionPeer === tempReception) receptionPeer = null;
@@ -923,7 +978,6 @@
         const knockConn = chatPeer.connect(slotId, { reliable: true });
         let handled = false;
 
-        // 混雑時・応答なし時はランダムな微小遅延（ジッター）を入れて次スロットへ分散
         const knockTimeout = setTimeout(() => {
           if (!handled && !searchCancelled && !activeConn) {
             knockConn.close();
@@ -953,7 +1007,6 @@
             const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
             setupChatChannel(directConn, scope, avoidDotan);
           } else {
-            // 条件不一致（同担など）または混雑中なら次のスロットへ進む
             const jitter = 50 + Math.floor(Math.random() * 150);
             setTimeout(() => {
               searchSlotSequentially(myChatPeerId, scope, avoidDotan, slotIndex + 1);
@@ -1019,7 +1072,7 @@
         const partnerName = data.userName ? `${data.userName}（${data.charName}推し）` : `${data.charName}推し`;
         const partnerAge = formatAgeTag(data.userAge);
         partnerTitle.textContent = `相手: ${partnerName} / ${data.unitName}${partnerAge}`;
-        addSystemMsg(`マッチング成立！相手は「${partnerName}・${data.unitName}${partnerAge}」さんです。`);
+        addSystemMsg(`✨ マッチング成立！相手は「${partnerName}・${data.unitName}${partnerAge}」さんです。`);
       } else if (data.type === "chat" && typeof data.text === "string") {
         addChatMsg(`${data.sender || "相手"}`, data.text.slice(0, 200), false);
       }
