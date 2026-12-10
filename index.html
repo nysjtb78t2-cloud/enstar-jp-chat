@@ -557,8 +557,9 @@
     }
   ];
 
-  const ANY_SCOPE_SLOTS = 100;
-  const SAME_SCOPE_SLOTS = 25;
+  // 高負荷分散上限（0番から順に詰めるため、2人でも確実に0番で即マッチし、混雑時は自動で後ろへ分散）
+  const ANY_SCOPE_MAX_SLOTS = 120;
+  const SAME_SCOPE_MAX_SLOTS = 30;
 
   let selectedUnit = null;
   let selectedChar = null;
@@ -711,13 +712,14 @@
     activeConn = null;
   }
 
-  function getRandomSlotId(scope) {
+  // 0番から順に受付IDを生成（少人数時は0番で即合流・大人数時は後続番号へ自動分散）
+  function getSequentialSlotId(scope, attempt) {
     if (scope === "same") {
-      const slot = Math.floor(Math.random() * SAME_SCOPE_SLOTS);
-      return `enstar-jp-prod-unit-${selectedUnit.id}-s${slot}`;
+      const slot = attempt % SAME_SCOPE_MAX_SLOTS;
+      return `enstar-jp-seq-unit-${selectedUnit.id}-s${slot}`;
     } else {
-      const slot = Math.floor(Math.random() * ANY_SCOPE_SLOTS);
-      return `enstar-jp-prod-any-s${slot}`;
+      const slot = attempt % ANY_SCOPE_MAX_SLOTS;
+      return `enstar-jp-seq-any-s${slot}`;
     }
   }
 
@@ -741,7 +743,8 @@
 
     chatPeer.on("open", myChatPeerId => {
       if (searchCancelled) return;
-      trySlotSearch(myChatPeerId, scope, avoidDotan, 0);
+      // 必ず0番スロットから順番に探索を開始する
+      trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, 0);
     });
 
     chatPeer.on("connection", conn => {
@@ -749,7 +752,7 @@
         conn.close();
         return;
       }
-      setupChatChannel(conn, scope, avoidDotan, true);
+      setupChatChannel(conn, scope, avoidDotan);
     });
 
     chatPeer.on("error", () => {
@@ -762,13 +765,14 @@
     });
   }
 
-  function trySlotSearch(myChatPeerId, scope, avoidDotan, attempt) {
+  function trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, attempt) {
     if (searchCancelled || (activeConn && activeConn.open)) return;
 
-    const slotId = getRandomSlotId(scope);
+    const slotId = getSequentialSlotId(scope, attempt);
     const tempReception = new Peer(slotId, { debug: 0 });
     receptionPeer = tempReception;
 
+    // パターン1：この番号の受付部屋が空いていた場合、自分が待機ホストになる
     tempReception.on("open", () => {
       if (searchCancelled || (activeConn && activeConn.open)) {
         tempReception.destroy();
@@ -792,10 +796,11 @@
 
           if (!unitMatch || !dotanMatch) {
             knockConn.send({ type: "reject" });
-            setTimeout(() => knockConn.close(), 200);
+            setTimeout(() => knockConn.close(), 150);
             return;
           }
 
+          // 条件一致！自分の会話用IDを渡して受付部屋を即解放する
           knockConn.send({
             type: "accept",
             targetChatId: myChatPeerId
@@ -806,11 +811,12 @@
               tempReception.destroy();
               receptionPeer = null;
             }
-          }, 300);
+          }, 250);
         });
       });
     });
 
+    // パターン2：すでに誰かがこの番号で待機していた場合（unavailable-id）→即座に条件確認
     tempReception.on("error", err => {
       tempReception.destroy();
       if (receptionPeer === tempReception) receptionPeer = null;
@@ -820,12 +826,13 @@
         const knockConn = chatPeer.connect(slotId, { reliable: true });
         let handled = false;
 
+        // 相手の通信が途絶えていた場合（ゴースト待機）は1.2秒で次番号へスライド
         const knockTimeout = setTimeout(() => {
           if (!handled && !searchCancelled && !activeConn) {
             knockConn.close();
-            trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+            trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
           }
-        }, 1800);
+        }, 1200);
 
         knockConn.on("open", () => {
           knockConn.send({
@@ -844,11 +851,12 @@
 
           if (res && res.type === "accept" && res.targetChatId) {
             const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
-            setupChatChannel(directConn, scope, avoidDotan, false);
+            setupChatChannel(directConn, scope, avoidDotan);
           } else {
+            // 同担拒否などで条件が合わなかった場合は次の番号（attempt + 1）へスライドして待機・検索
             setTimeout(() => {
-              trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
-            }, 200);
+              trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+            }, 150);
           }
         });
 
@@ -856,19 +864,19 @@
           clearTimeout(knockTimeout);
           if (!handled && !searchCancelled && !activeConn) {
             setTimeout(() => {
-              trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
-            }, 200);
+              trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+            }, 150);
           }
         });
       } else {
         setTimeout(() => {
-          trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
-        }, 500);
+          trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
+        }, 400);
       }
     });
   }
 
-  function setupChatChannel(conn, scope, avoidDotan, isReceiver) {
+  function setupChatChannel(conn, scope, avoidDotan) {
     conn.on("open", () => {
       conn.send({
         type: "profile",
