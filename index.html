@@ -671,6 +671,7 @@
   ];
 
   const UNIT_MAX_SLOTS = 60;
+  const OTHER_UNIT_SCAN_DEPTH = 10; // 他ユニット検索時に巡回する先頭枠数（s0〜s9）
 
   const PEER_CONFIG = {
     debug: 0,
@@ -692,6 +693,7 @@
   let retryTimer = null;
   let keepAliveTimer = null;
   let currentSlotIndex = 0;
+  let isBusyHandshaking = false;
   let searchCancelled = false;
   let lastSendTime = 0;
 
@@ -847,6 +849,7 @@
     clearTimeout(scanTimer);
     clearTimeout(retryTimer);
     clearInterval(keepAliveTimer);
+    isBusyHandshaking = false;
     if (hostPeer) {
       try { hostPeer.destroy(); } catch (e) {}
       hostPeer = null;
@@ -877,7 +880,6 @@
 
     initClientAndHost(scope, avoidDotan);
 
-    // 1分以上待機してもサーバー切断・スリープで受付が死なないよう20秒ごとに生存チェック＆自動復帰
     keepAliveTimer = setInterval(() => {
       if (searchCancelled || (activeConn && activeConn.open)) {
         clearInterval(keepAliveTimer);
@@ -908,6 +910,14 @@
     }
     clientPeer = new Peer(PEER_CONFIG);
 
+    clientPeer.on("connection", conn => {
+      if (activeConn && activeConn.open) {
+        conn.close();
+        return;
+      }
+      setupChatChannel(conn, scope, avoidDotan, null);
+    });
+
     clientPeer.on("open", () => {
       if (searchCancelled) return;
       tryOwnUnitSlot(scope, avoidDotan, 0);
@@ -920,8 +930,8 @@
         }
         clearTimeout(scanTimer);
         scanTimer = setTimeout(() => {
-          scanOtherUnitHeads(scope, avoidDotan, otherUnits, 0);
-        }, 600);
+          scanOtherUnitSlots(scope, avoidDotan, otherUnits, 0, 0);
+        }, 500);
       }
     });
 
@@ -944,7 +954,7 @@
 
     const slot = slotIndex % UNIT_MAX_SLOTS;
     currentSlotIndex = slot;
-    const slotId = `enstar-jp-v9-u-${selectedUnit.id}-s${slot}`;
+    const slotId = `enstar-jp-v11-u-${selectedUnit.id}-s${slot}`;
 
     if (hostPeer) {
       try { hostPeer.destroy(); } catch (e) {}
@@ -962,16 +972,54 @@
       partnerTitle.textContent = "条件に合う相手を待機中...";
       addSystemMsg("受付完了！同じ条件のプロデューサーが来るのを待っています...");
 
-      p.on("connection", conn => {
-        if (activeConn && activeConn.open) {
-          conn.close();
-          return;
-        }
-        setupDirectMatch(conn, scope, avoidDotan, null);
+      p.on("connection", knockConn => {
+        knockConn.on("data", data => {
+          if (!data || data.type !== "knock") return;
+
+          if (isBusyHandshaking || (activeConn && activeConn.open) || !clientPeer || !clientPeer.id) {
+            knockConn.send({ type: "busy" });
+            setTimeout(() => knockConn.close(), 100);
+            return;
+          }
+
+          const unitMatch =
+            (scope === "any" || data.unitId === selectedUnit.id) &&
+            (data.scope === "any" || data.unitId === selectedUnit.id);
+          const dotanMatch =
+            (!avoidDotan || data.charName !== selectedChar) &&
+            (!data.avoidDotan || data.charName !== selectedChar);
+
+          if (!unitMatch || !dotanMatch) {
+            knockConn.send({ type: "reject" });
+            setTimeout(() => knockConn.close(), 100);
+            return;
+          }
+
+          isBusyHandshaking = true;
+          clearTimeout(scanTimer);
+          knockConn.send({
+            type: "accept",
+            chatPeerId: clientPeer.id
+          });
+
+          setTimeout(() => {
+            knockConn.close();
+            if (hostPeer === p) {
+              try { p.destroy(); } catch (e) {}
+              hostPeer = null;
+            }
+          }, 250);
+
+          setTimeout(() => {
+            if (!searchCancelled && (!activeConn || !activeConn.open)) {
+              isBusyHandshaking = false;
+              tryOwnUnitSlot(scope, avoidDotan, 0);
+            }
+          }, 2000);
+        });
       });
     });
 
-    // 待機中に仲介サーバーとの接続が一時切断された場合は即座に同じ受付IDへ再接続
     p.on("disconnected", () => {
       if (!searchCancelled && !activeConn && hostPeer === p && !p.destroyed) {
         setTimeout(() => {
@@ -992,35 +1040,73 @@
       if (searchCancelled || (activeConn && activeConn.open)) return;
 
       if (err && err.type === "unavailable-id") {
-        if (!clientPeer || clientPeer.destroyed) return;
-        const conn = clientPeer.connect(slotId, { reliable: true });
-        let settled = false;
-
-        const timeout = setTimeout(() => {
-          if (!settled && !searchCancelled && !activeConn) {
-            conn.close();
-            tryOwnUnitSlot(scope, avoidDotan, slotIndex + 1);
-          }
-        }, 1600);
-
-        conn.on("open", () => {
-          settled = true;
-          clearTimeout(timeout);
-          setupDirectMatch(conn, scope, avoidDotan, () => {
-            if (!searchCancelled && !activeConn) {
-              tryOwnUnitSlot(scope, avoidDotan, slotIndex + 1);
-            }
-          });
-        });
-
-        conn.on("error", () => {
-          clearTimeout(timeout);
-          if (!settled && !searchCancelled && !activeConn) {
-            tryOwnUnitSlot(scope, avoidDotan, slotIndex + 1);
-          }
-        });
+        knockSlot(slotId, scope, avoidDotan, () => {
+          tryOwnUnitSlot(scope, avoidDotan, slotIndex + 1);
+        }, null);
       } else {
         scheduleFullRetry(scope, avoidDotan);
+      }
+    });
+  }
+
+  // onVacant: その枠に誰も待機していなかった場合に呼ばれるコールバック
+  function knockSlot(slotId, scope, avoidDotan, onNext, onVacant) {
+    if (!clientPeer || clientPeer.destroyed || searchCancelled || (activeConn && activeConn.open)) return;
+
+    const knockConn = clientPeer.connect(slotId, { reliable: true });
+    let handled = false;
+
+    const timeout = setTimeout(() => {
+      if (!handled && !searchCancelled && !activeConn) {
+        knockConn.close();
+        if (onVacant) {
+          onVacant();
+        } else if (onNext) {
+          onNext();
+        }
+      }
+    }, 1200);
+
+    knockConn.on("open", () => {
+      knockConn.send({
+        type: "knock",
+        unitId: selectedUnit.id,
+        charName: selectedChar,
+        scope: scope,
+        avoidDotan: avoidDotan
+      });
+    });
+
+    knockConn.on("data", res => {
+      handled = true;
+      clearTimeout(timeout);
+      knockConn.close();
+
+      if (res && res.type === "accept" && res.chatPeerId && !isBusyHandshaking && !activeConn) {
+        isBusyHandshaking = true;
+        clearTimeout(scanTimer);
+        if (hostPeer) {
+          try { hostPeer.destroy(); } catch (e) {}
+          hostPeer = null;
+        }
+        const directConn = clientPeer.connect(res.chatPeerId, { reliable: true });
+        setupChatChannel(directConn, scope, avoidDotan, () => {
+          isBusyHandshaking = false;
+          if (onNext) onNext();
+        });
+      } else if (!searchCancelled && !activeConn) {
+        if (onNext) onNext();
+      }
+    });
+
+    knockConn.on("error", () => {
+      clearTimeout(timeout);
+      if (!handled && !searchCancelled && !activeConn) {
+        if (onVacant) {
+          onVacant();
+        } else if (onNext) {
+          onNext();
+        }
       }
     });
   }
@@ -1038,46 +1124,41 @@
     }, waitMs);
   }
 
-  function scanOtherUnitHeads(scope, avoidDotan, otherUnits, idx) {
-    if (searchCancelled || (activeConn && activeConn.open) || !clientPeer || clientPeer.destroyed) return;
+  // 他ユニット検索：各ユニットの s0〜s9 を順番に確認。
+  // s0 が「同グループ限定」で断られても s1, s2... にいる「全ユニットOK」の人まで探し、
+  // 空き枠（誰もいない番号）に当たったら即座に次のユニットへ移動する。
+  function scanOtherUnitSlots(scope, avoidDotan, otherUnits, unitIdx, subSlot) {
+    if (searchCancelled || isBusyHandshaking || (activeConn && activeConn.open) || !clientPeer || clientPeer.destroyed) return;
 
-    const targetUnitId = otherUnits[idx % otherUnits.length];
-    const targetSlotId = `enstar-jp-v9-u-${targetUnitId}-s0`;
-    const conn = clientPeer.connect(targetSlotId, { reliable: true });
-    let settled = false;
+    const targetUnitId = otherUnits[unitIdx % otherUnits.length];
+    const targetSlotId = `enstar-jp-v11-u-${targetUnitId}-s${subSlot}`;
 
-    const timeout = setTimeout(() => {
-      if (!settled && !searchCancelled && !activeConn) {
-        conn.close();
+    const moveToNextSubSlot = () => {
+      if (searchCancelled || isBusyHandshaking || activeConn) return;
+      if (subSlot + 1 < OTHER_UNIT_SCAN_DEPTH) {
         scanTimer = setTimeout(() => {
-          scanOtherUnitHeads(scope, avoidDotan, otherUnits, idx + 1);
-        }, 800);
-      }
-    }, 1500);
-
-    conn.on("open", () => {
-      settled = true;
-      clearTimeout(timeout);
-      setupDirectMatch(conn, scope, avoidDotan, () => {
-        if (!searchCancelled && !activeConn) {
-          scanTimer = setTimeout(() => {
-            scanOtherUnitHeads(scope, avoidDotan, otherUnits, idx + 1);
-          }, 800);
-        }
-      });
-    });
-
-    conn.on("error", () => {
-      clearTimeout(timeout);
-      if (!settled && !searchCancelled && !activeConn) {
+          scanOtherUnitSlots(scope, avoidDotan, otherUnits, unitIdx, subSlot + 1);
+        }, 250);
+      } else {
         scanTimer = setTimeout(() => {
-          scanOtherUnitHeads(scope, avoidDotan, otherUnits, idx + 1);
-        }, 800);
+          scanOtherUnitSlots(scope, avoidDotan, otherUnits, unitIdx + 1, 0);
+        }, 450);
       }
-    });
+    };
+
+    const moveToNextUnit = () => {
+      if (searchCancelled || isBusyHandshaking || activeConn) return;
+      scanTimer = setTimeout(() => {
+        scanOtherUnitSlots(scope, avoidDotan, otherUnits, unitIdx + 1, 0);
+      }, 450);
+    };
+
+    // onNext（先客がいたが条件不一致/話中）→ 同じユニットの次の枠（s1, s2...）を確認
+    // onVacant（その枠に誰もいない）→ それ以降の枠も空なので次のユニットへ移動
+    knockSlot(targetSlotId, scope, avoidDotan, moveToNextSubSlot, moveToNextUnit);
   }
 
-  function setupDirectMatch(conn, scope, avoidDotan, onRejected) {
+  function setupChatChannel(conn, scope, avoidDotan, onRejected) {
     let matched = false;
 
     const sendMyProfile = () => {
@@ -1117,6 +1198,7 @@
 
         if (!unitMatch || !dotanMatch) {
           conn.close();
+          isBusyHandshaking = false;
           if (onRejected) onRejected();
           return;
         }
@@ -1127,7 +1209,7 @@
         clearTimeout(retryTimer);
         clearInterval(keepAliveTimer);
 
-        if (hostPeer && hostPeer.id !== conn.provider.id) {
+        if (hostPeer) {
           try { hostPeer.destroy(); } catch (e) {}
           hostPeer = null;
         }
@@ -1146,8 +1228,10 @@
         addSystemMsg("相手がチャットから退出しました。「退出・次へ」から新しい相手を探せます。");
         partnerTitle.textContent = "通信終了";
         activeConn = null;
-      } else if (!matched && onRejected) {
-        onRejected();
+        isBusyHandshaking = false;
+      } else if (!matched) {
+        isBusyHandshaking = false;
+        if (onRejected) onRejected();
       }
     });
   }
@@ -1199,7 +1283,6 @@
     setupScreen.style.display = "block";
   });
 
-  // 画面をバックグラウンドから戻した際も即座に受付を復帰
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && !searchCancelled && !activeConn && chatScreen.style.display === "flex") {
       const scope = document.querySelector('input[name="matchScope"]:checked').value;
@@ -1207,12 +1290,3 @@
       if (!hostPeer || hostPeer.destroyed || hostPeer.disconnected) {
         tryOwnUnitSlot(scope, avoidDotan, currentSlotIndex);
       }
-    }
-  });
-
-  window.addEventListener("beforeunload", cleanupPeers);
-
-  renderUnits();
-</script>
-</body>
-</html>
