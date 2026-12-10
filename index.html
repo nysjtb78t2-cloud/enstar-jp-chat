@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>あんスタ！！推し語りランダムチャット（日本語限定）</title>
+  <title>あんスタ！！推し語りランダムチャット</title>
+  <meta name="description" content="同グループ限定・同担避け対応！あんさんぶるスターズ！！の推し語りランダムチャット">
+  <meta property="og:title" content="あんスタ！！推し語りランダムチャット">
+  <meta property="og:description" content="同グループ限定・同担避け対応！同じプロデューサーと推し語りできるランダムチャット">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     :root {
@@ -39,7 +44,7 @@
     header {
       background: var(--card-bg);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 14px 16px;
       text-align: center;
       position: sticky;
       top: 0;
@@ -50,17 +55,6 @@
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.02em;
-    }
-
-    header .badge {
-      display: inline-block;
-      font-size: 11px;
-      background: var(--accent-soft);
-      color: var(--primary);
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      margin-top: 2px;
     }
 
     main {
@@ -226,7 +220,7 @@
     #chat-screen {
       display: none;
       flex-direction: column;
-      height: calc(100dvh - 60px);
+      height: calc(100dvh - 54px);
     }
 
     .chat-status-bar {
@@ -380,7 +374,7 @@
       font-size: 11px;
       color: var(--text-sub);
       text-align: center;
-      margin-top: 8px;
+      margin-top: 10px;
     }
   </style>
 </head>
@@ -388,7 +382,6 @@
 
 <header>
   <h1>あんスタ！！推し語りランダムチャット</h1>
-  <span class="badge">日本語限定・高負荷分散P2P通信</span>
 </header>
 
 <main>
@@ -444,7 +437,7 @@
       グループとキャラを選択してください
     </button>
     <p class="notice-footer">
-      ※受付専用スロットと会話用直接通信を分離し、大人数アクセス時もサーバー負荷ゼロで動作します。
+      ※非公式ファンメイドツールです。公式とは一切関係ありません。
     </p>
   </div>
 
@@ -475,7 +468,6 @@
 </main>
 
 <script>
-  // 全17枠・全キャラクターデータ
   const UNITS_DATA = [
     {
       id: "fine",
@@ -565,14 +557,13 @@
     }
   ];
 
-  // 高負荷分散設定：全ユニットOKは100枠、同グループ限定は各25枠に分散
   const ANY_SCOPE_SLOTS = 100;
   const SAME_SCOPE_SLOTS = 25;
 
   let selectedUnit = null;
   let selectedChar = null;
-  let receptionPeer = null; // 受付専用Peer（マッチ成立後に即解放して枠を空ける）
-  let chatPeer = null;      // 会話専用Peer（ランダムID）
+  let receptionPeer = null;
+  let chatPeer = null;
   let activeConn = null;
   let searchCancelled = false;
   let lastSendTime = 0;
@@ -720,7 +711,6 @@
     activeConn = null;
   }
 
-  // 受付スロットIDを生成
   function getRandomSlotId(scope) {
     if (scope === "same") {
       const slot = Math.floor(Math.random() * SAME_SCOPE_SLOTS);
@@ -731,7 +721,6 @@
     }
   }
 
-  // マッチング開始（受付専用IDと会話専用IDを完全分離し、満員・詰まりを防止）
   function startMatching() {
     const scope = document.querySelector('input[name="matchScope"]:checked').value;
     const avoidDotan = avoidDotanCheckbox.checked;
@@ -745,10 +734,9 @@
     const scopeText = scope === "same" ? "同グループ限定" : "全ユニットOK";
     const dotanText = avoidDotan ? "・同担避けON" : "";
     myConditionSummary.textContent = `自分: ${selectedUnit.name} / ${selectedChar}推し（${scopeText}${dotanText}）`;
-    partnerTitle.textContent = "空き受付スロットを検索中...";
-    addSystemMsg("分散ネットワークに接続しています...");
+    partnerTitle.textContent = "相手を検索中...";
+    addSystemMsg("接続しています...");
 
-    // まず自分専用のランダムな会話用Peerを作成（会話中は受付スロットを一切消費しない）
     chatPeer = new Peer({ debug: 0 });
 
     chatPeer.on("open", myChatPeerId => {
@@ -756,7 +744,6 @@
       trySlotSearch(myChatPeerId, scope, avoidDotan, 0);
     });
 
-    // 会話用Peerへの直接着信を待機
     chatPeer.on("connection", conn => {
       if (activeConn && activeConn.open) {
         conn.close();
@@ -775,7 +762,6 @@
     });
   }
 
-  // 受付スロットに空きがあれば待機ホストになり、先客がいれば相手へ直接接続して即座に受付枠を空ける
   function trySlotSearch(myChatPeerId, scope, avoidDotan, attempt) {
     if (searchCancelled || (activeConn && activeConn.open)) return;
 
@@ -783,7 +769,6 @@
     const tempReception = new Peer(slotId, { debug: 0 });
     receptionPeer = tempReception;
 
-    // パターンA：自分がこの受付スロットの待機者になった場合
     tempReception.on("open", () => {
       if (searchCancelled || (activeConn && activeConn.open)) {
         tempReception.destroy();
@@ -794,7 +779,6 @@
         addSystemMsg("受付完了！同じ条件のプロデューサーが来るのを待っています...");
       }
 
-      // 誰かがこの受付スロットにノックしてきたら、自分の「会話専用ID」を教えて受付スロットを即解放する
       tempReception.on("connection", knockConn => {
         knockConn.on("data", data => {
           if (!data || data.type !== "knock") return;
@@ -812,7 +796,6 @@
             return;
           }
 
-          // 条件一致！自分の会話専用PeerIDを相手に渡し、受付スロットを即座に閉じて次の人に譲る
           knockConn.send({
             type: "accept",
             targetChatId: myChatPeerId
@@ -828,14 +811,12 @@
       });
     });
 
-    // パターンB：既に誰かがこの受付スロットで待機していた場合（unavailable-id）
     tempReception.on("error", err => {
       tempReception.destroy();
       if (receptionPeer === tempReception) receptionPeer = null;
       if (searchCancelled || (activeConn && activeConn.open)) return;
 
       if (err.type === "unavailable-id") {
-        // 先客の受付スロットへノックして条件確認
         const knockConn = chatPeer.connect(slotId, { reliable: true });
         let handled = false;
 
@@ -862,11 +843,9 @@
           knockConn.close();
 
           if (res && res.type === "accept" && res.targetChatId) {
-            // 相手の会話専用Peerへ直接接続！
             const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
             setupChatChannel(directConn, scope, avoidDotan, false);
           } else {
-            // 条件不一致（同担など）だった場合は別スロットへ0.2秒で自動スライド
             setTimeout(() => {
               trySlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
             }, 200);
@@ -889,7 +868,6 @@
     });
   }
 
-  // 会話専用チャンネルの確立
   function setupChatChannel(conn, scope, avoidDotan, isReceiver) {
     conn.on("open", () => {
       conn.send({
@@ -918,7 +896,6 @@
           return;
         }
 
-        // 受付スロットが残っていれば確実に解放
         if (receptionPeer) {
           receptionPeer.destroy();
           receptionPeer = null;
@@ -941,7 +918,6 @@
     });
   }
 
-  // メッセージ送信（日本語限定・連投制限）
   function sendMessage(rawText) {
     const text = rawText.trim();
     if (!text) return;
@@ -958,7 +934,6 @@
     }
     lastSendTime = now;
 
-    // 日本語チェック（ひらがな・カタカナ・漢字）
     const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/.test(text);
     if (!hasJapanese) {
       addSystemMsg("※日本語限定チャットです。日本語を含めて送信してください。");
@@ -995,7 +970,6 @@
     setupScreen.style.display = "block";
   });
 
-  // ページを閉じる・バックグラウンド移行時に受付スロットを解放
   window.addEventListener("beforeunload", cleanupPeers);
 
   renderUnits();
