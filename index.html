@@ -1290,3 +1290,12 @@
       if (!hostPeer || hostPeer.destroyed || hostPeer.disconnected) {
         tryOwnUnitSlot(scope, avoidDotan, currentSlotIndex);
       }
+    }
+  });
+
+  window.addEventListener("beforeunload", cleanupPeers);
+
+  renderUnits();
+</script>
+</body>
+</html>
