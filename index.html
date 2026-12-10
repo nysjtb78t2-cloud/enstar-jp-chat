@@ -461,7 +461,7 @@
     </div>
 
     <form class="input-bar" id="chat-form">
-      <input type="text" id="chat-input" placeholder="日本語でメッセージを入力..." maxlength="200" autocomplete="off">
+      <input type="text" id="chat-input" placeholder="メッセージを入力..." maxlength="200" autocomplete="off">
       <button type="submit" class="send-btn">送信</button>
     </form>
   </div>
@@ -557,7 +557,6 @@
     }
   ];
 
-  // 高負荷分散上限（0番から順に詰めるため、2人でも確実に0番で即マッチし、混雑時は自動で後ろへ分散）
   const ANY_SCOPE_MAX_SLOTS = 120;
   const SAME_SCOPE_MAX_SLOTS = 30;
 
@@ -712,7 +711,6 @@
     activeConn = null;
   }
 
-  // 0番から順に受付IDを生成（少人数時は0番で即合流・大人数時は後続番号へ自動分散）
   function getSequentialSlotId(scope, attempt) {
     if (scope === "same") {
       const slot = attempt % SAME_SCOPE_MAX_SLOTS;
@@ -743,7 +741,6 @@
 
     chatPeer.on("open", myChatPeerId => {
       if (searchCancelled) return;
-      // 必ず0番スロットから順番に探索を開始する
       trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, 0);
     });
 
@@ -772,7 +769,6 @@
     const tempReception = new Peer(slotId, { debug: 0 });
     receptionPeer = tempReception;
 
-    // パターン1：この番号の受付部屋が空いていた場合、自分が待機ホストになる
     tempReception.on("open", () => {
       if (searchCancelled || (activeConn && activeConn.open)) {
         tempReception.destroy();
@@ -800,7 +796,6 @@
             return;
           }
 
-          // 条件一致！自分の会話用IDを渡して受付部屋を即解放する
           knockConn.send({
             type: "accept",
             targetChatId: myChatPeerId
@@ -816,7 +811,6 @@
       });
     });
 
-    // パターン2：すでに誰かがこの番号で待機していた場合（unavailable-id）→即座に条件確認
     tempReception.on("error", err => {
       tempReception.destroy();
       if (receptionPeer === tempReception) receptionPeer = null;
@@ -826,7 +820,6 @@
         const knockConn = chatPeer.connect(slotId, { reliable: true });
         let handled = false;
 
-        // 相手の通信が途絶えていた場合（ゴースト待機）は1.2秒で次番号へスライド
         const knockTimeout = setTimeout(() => {
           if (!handled && !searchCancelled && !activeConn) {
             knockConn.close();
@@ -853,7 +846,6 @@
             const directConn = chatPeer.connect(res.targetChatId, { reliable: true });
             setupChatChannel(directConn, scope, avoidDotan);
           } else {
-            // 同担拒否などで条件が合わなかった場合は次の番号（attempt + 1）へスライドして待機・検索
             setTimeout(() => {
               trySequentialSlotSearch(myChatPeerId, scope, avoidDotan, attempt + 1);
             }, 150);
@@ -941,12 +933,6 @@
       return;
     }
     lastSendTime = now;
-
-    const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/.test(text);
-    if (!hasJapanese) {
-      addSystemMsg("※日本語限定チャットです。日本語を含めて送信してください。");
-      return;
-    }
 
     addChatMsg(`${selectedChar}推し（自分）`, text, true);
     chatInput.value = "";
