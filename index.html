@@ -953,7 +953,7 @@
       clearTimeout(scanTimer);
       scanTimer = setTimeout(() => {
         scanTargetUnits(scope, avoidDotan, targetUnits, 0, 0);
-      }, 600);
+      }, 300);
     });
 
     clientPeer.on("disconnected", () => {
@@ -1093,7 +1093,7 @@
           onNext();
         }
       }
-    }, 1200);
+    }, 650);
 
     knockConn.on("open", () => {
       knockConn.send({
@@ -1171,7 +1171,7 @@
       } else {
         scanTimer = setTimeout(() => {
           scanTargetUnits(scope, avoidDotan, targetUnits, unitIdx + 1, 0);
-        }, targetUnits.length === 1 ? 2500 : 450);
+        }, targetUnits.length === 1 ? 1200 : 180);
       }
       return;
     }
@@ -1183,11 +1183,11 @@
       if (subSlot + 1 < UNIT_SCAN_DEPTH) {
         scanTimer = setTimeout(() => {
           scanTargetUnits(scope, avoidDotan, targetUnits, unitIdx, subSlot + 1);
-        }, 250);
+        }, 100);
       } else {
         scanTimer = setTimeout(() => {
           scanTargetUnits(scope, avoidDotan, targetUnits, unitIdx + 1, 0);
-        }, targetUnits.length === 1 ? 2500 : 450);
+        }, targetUnits.length === 1 ? 1200 : 180);
       }
     };
 
@@ -1195,7 +1195,7 @@
       if (searchCancelled || isBusyHandshaking || activeConn) return;
       scanTimer = setTimeout(() => {
         scanTargetUnits(scope, avoidDotan, targetUnits, unitIdx + 1, 0);
-      }, targetUnits.length === 1 ? 2500 : 450);
+      }, targetUnits.length === 1 ? 1200 : 180);
     };
 
     knockSlot(targetSlotId, scope, avoidDotan, moveToNextSubSlot, moveToNextUnit);
